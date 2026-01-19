@@ -13,6 +13,11 @@ const konamiSequence = [
 	'a'
 ];
 
+let commandHistory = JSON.parse(localStorage.getItem('terminal_history') || '[]');
+let historyIndex = commandHistory.length;
+
+let currentDirectory = '/home/zonian';
+
 const FILES = {
 	'README.md': `# Zonian Portfolio
 
@@ -126,64 +131,1172 @@ LOGO=spanix`,
 127.0.1.1	SpanixTeam
 ::1		localhost ip6-localhost ip6-loopback
 ff02::1		ip6-allnodes
-ff02::2		ip6-allrouters`
+ff02::2		ip6-allrouters`,
+
+	'projects/portfolio/index.html': '<html>Portfolio</html>',
+	'projects/webapp/app.js': 'console.log("WebApp");',
+	'socials/links.json': '@ZonianMidian everywhere'
+};
+
+const DIRECTORIES = {
+	'/home/zonian': ['projects', 'socials', '.ssh'],
+	'/home/zonian/projects': ['portfolio', 'webapp'],
+	'/home/zonian/projects/portfolio': [],
+	'/home/zonian/projects/webapp': [],
+	'/home/zonian/socials': [],
+	'/home/zonian/.ssh': [],
+	'/home': ['zonian'],
+	'/': ['home', 'etc', 'usr', 'var', 'tmp']
 };
 
 const COMMANDS = {
+	// Help
 	help: () => `Available commands:
   help           Show this message
   ls             List directory contents
   cat            Read files
-  whoami         Print current user
-  uname          System information
-  ps             Process status
-  top            System monitor
-  df             Disk space
-  free           Memory usage
-  history        Command history
-  clear          Clear terminal
-  pwd            Print working directory
   cd             Change directory
-  sudo           Execute as superuser
-  exit           Close terminal
-  neofetch       System info display
-  htop           Interactive process viewer
-  vim            Text editor
-  nano           Text editor
-  rm             Remove files
-  echo           Display message
-  date           Show current date/time
-  uptime         System uptime
-  man            Manual pages
-  tree           Directory tree
-  fortune        Random fortune
-  cowsay         Cow ASCII art
-  sl             Steam Locomotive
-  apt            Package manager (Debian/Ubuntu)
-  pacman         Package manager (Arch)
-  nix            Package manager (NixOS)
-  dnf            Package manager (Fedora)
-  systemctl      System control
-  journalctl     System logs
-  ip             Network config
-  ping           Network ping
-  ssh            Secure shell
+  pwd            Print working directory
+  whoami         Print current user
+  clear/cls      Clear terminal
+  history        Show command history
+  
+Development Tools:
   git            Version control
-  docker         Container management
+  npm/pnpm       Node package managers
+  node           Node.js runtime
+  python         Python interpreter
+  go             Go compiler
+  rust/cargo     Rust toolchain
+  docker         Container platform
   kubectl        Kubernetes control
-  curl           Transfer data from URLs
-  wget           Download files
+  
+Package Management:
+  apt/apt-get    Debian/Ubuntu packages
+  pacman         Arch Linux packages
+  nix/nix-env    NixOS packages
+  dnf/yum        Fedora/RHEL packages
+  
+System Management:
+  systemctl      Service control
+  journalctl     System logs
+  service        Init services
+  
+Network:
+  ip             Network configuration
+  ifconfig       Network interfaces
+  netstat        Network statistics
+  ping           Network diagnostics
+  ssh            Secure shell
+  curl/wget      Download tools
+  
+Security & Firewall:
+  ufw            Uncomplicated Firewall
+  iptables       Firewall rules
+  firewall-cmd   Firewalld management
+  
+File Operations:
+  rm             Remove files
+  cp             Copy files
+  mv             Move files
+  chmod          Change permissions
+  chown          Change owner
   
 ${konamiActivated ? "Type 'easteregg' for hidden commands" : 'There might be more... try the Konami Code'}`,
 
-	ls: () => `drwxr-xr-x  5 zonian spanixteam  4096 Jan 18 2026 projects
-drwxr-xr-x  3 zonian spanixteam  4096 Jan 18 2026 socials
-drwx------  2 zonian spanixteam  4096 Jan 18 2026 .ssh
--rw-r--r--  1 zonian spanixteam  1337 Jan 18 2026 README.md
--rw-r--r--  1 zonian spanixteam   420 Jan 18 2026 .secrets
--rw-r--r--  1 zonian spanixteam  2048 Jan 18 2026 konami.txt
--rw-r--r--  1 zonian spanixteam   666 Jan 18 2026 .plan
--rw-r--r--  1 zonian spanixteam  3526 Jan 18 2026 .bashrc`,
+	// APT (Debian/Ubuntu)
+	apt: () => `apt 2.4.11 (amd64)
+Usage: apt [options] command
+
+apt is a commandline package manager and provides commands for
+searching and managing as well as querying information about packages.
+It provides the same functionality as the specialized APT tools,
+like apt-get and apt-cache, but enables options more suitable for
+interactive use by default.
+
+Most used commands:
+  list - list packages based on package names
+  search - search in package descriptions
+  show - show package details
+  install - install packages
+  reinstall - reinstall packages
+  remove - remove packages
+  autoremove - Remove automatically all unused packages
+  update - update list of available packages
+  upgrade - upgrade the system by installing/upgrading packages
+  full-upgrade - upgrade the system by removing/installing/upgrading packages
+  edit-sources - edit the source information file
+  satisfy - satisfy dependency strings
+
+See apt(8) for more information about the available commands.`,
+
+	'apt update': () => `Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease
+Get:2 http://archive.ubuntu.com/ubuntu jammy-updates InRelease [119 kB]
+Get:3 http://security.ubuntu.com/ubuntu jammy-security InRelease [110 kB]
+Get:4 http://archive.ubuntu.com/ubuntu jammy-backports InRelease [109 kB]
+Fetched 338 kB in 2s (169 kB/s)
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+All packages are up to date.`,
+
+	'apt upgrade': () => `Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+Calculating upgrade... Done
+The following packages will be upgraded:
+  git vim curl wget
+4 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.
+Need to get 12.4 MB of archives.
+After this operation, 42 kB of additional disk space will be used.
+Do you want to continue? [Y/n]`,
+
+	'apt list': () => `Listing... Done
+git/jammy-updates 1:2.34.1-1ubuntu1.10 amd64
+vim/jammy-updates 2:8.2.3995-1ubuntu2.15 amd64
+curl/jammy-security 7.81.0-1ubuntu1.15 amd64
+wget/jammy-updates 1.21.2-2ubuntu1.1 amd64`,
+
+	'apt search': (query) => {
+		if (!query) return 'apt search needs at least one search term';
+		return `Sorting... Done
+Full Text Search... Done
+git/jammy-updates 1:2.34.1-1ubuntu1.10 amd64
+  fast, scalable, distributed revision control system
+
+git-core/jammy 1:2.34.1-1ubuntu1 all
+  fast, scalable, distributed revision control system (obsolete)`;
+	},
+
+	'apt install': (pkg) => {
+		if (!pkg) return "E: Command line option 'i' [from -install] is not understood";
+		return `Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+E: Unable to locate package ${pkg}
+Note: This is a simulated terminal - packages cannot actually be installed.`;
+	},
+
+	'apt remove': (pkg) => {
+		if (!pkg) return 'E: No packages found';
+		return `Reading package lists... Done
+Building dependency tree... Done
+The following packages will be REMOVED:
+  ${pkg}
+0 upgraded, 0 newly installed, 1 to remove and 0 not upgraded.
+After this operation, 0 B of disk space will be freed.
+Do you want to continue? [Y/n]`;
+	},
+
+	'apt autoremove': () => `Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.`,
+
+	'apt show': (pkg) => {
+		if (!pkg) return 'E: No packages found';
+		return `Package: ${pkg}
+Version: 1.0.0-1
+Priority: optional
+Section: universe/web
+Maintainer: Zonian <zonian@spanix.team>
+Installed-Size: 1337 kB
+Download-Size: 420 kB
+APT-Sources: http://archive.ubuntu.com/ubuntu jammy/universe amd64 Packages
+Description: Simulated package
+ This is a simulated terminal package.`;
+	},
+
+	'apt-get': () => `apt 2.4.11 (amd64)
+Usage: apt-get [options] command
+       apt-get [options] install|remove pkg1 [pkg2 ...]
+       apt-get [options] source pkg1 [pkg2 ...]
+
+apt-get is a command line interface for retrieval of packages
+and information about them from authenticated sources and
+for installation, upgrade and removal of packages together
+with their dependencies.
+
+Most used commands:
+  update - Retrieve new lists of packages
+  upgrade - Perform an upgrade
+  install - Install new packages (pkg is libc6 not libc6.deb)
+  remove - Remove packages
+  purge - Remove packages and config files
+  autoremove - Remove automatically all unused packages
+  dist-upgrade - Distribution upgrade, see apt-get(8)
+  dselect-upgrade - Follow dselect selections
+  build-dep - Configure build-dependencies for source packages
+  clean - Erase downloaded archive files
+  autoclean - Erase old downloaded archive files
+  check - Verify that there are no broken dependencies
+  source - Download source archives
+  download - Download the binary package into the current directory
+  changelog - Download and display the changelog for the given package`,
+
+	'apt-get update': () => COMMANDS['apt update'](),
+	'apt-get upgrade': () => COMMANDS['apt upgrade'](),
+	'apt-get install': (pkg) => COMMANDS['apt install'](pkg),
+
+	// Pacman (Arch Linux)
+	pacman: () => `usage:  pacman <operation> [...]
+operations:
+    pacman {-h --help}
+    pacman {-V --version}
+    pacman {-D --database} <options> <package(s)>
+    pacman {-F --files}    [options] [file(s)]
+    pacman {-Q --query}    [options] [package(s)]
+    pacman {-R --remove}   [options] <package(s)>
+    pacman {-S --sync}     [options] [package(s)]
+    pacman {-T --deptest}  [options] [package(s)]
+    pacman {-U --upgrade}  [options] <file(s)>
+
+use 'pacman {-h --help}' with an operation for available options`,
+
+	'pacman -h': () => COMMANDS.pacman(),
+
+	'pacman -Syu': () => `:: Synchronizing package databases...
+ core is up to date
+ extra is up to date
+ community is up to date
+ multilib is up to date
+:: Starting full system upgrade...
+resolving dependencies...
+looking for conflicting packages...
+
+Packages (4) git-2.40.1-1  vim-9.0.1000-1  curl-8.0.1-1  wget-1.21.3-1
+
+Total Download Size:   42.00 MiB
+Total Installed Size:  137.00 MiB
+Net Upgrade Size:      0.42 MiB
+
+:: Proceed with installation? [Y/n]`,
+
+	'pacman -Syyu': () => COMMANDS['pacman -Syu'](),
+
+	'pacman -S': (pkg) => {
+		if (!pkg) return 'error: no targets specified (use -h for help)';
+		return `resolving dependencies...
+looking for conflicting packages...
+
+Packages (1) ${pkg}-1.0.0-1
+
+Total Download Size:   13.37 MiB
+Total Installed Size:  42.00 MiB
+
+:: Proceed with installation? [Y/n]`;
+	},
+
+	'pacman -Ss': (query) => {
+		if (!query) return 'error: no targets specified (use -h for help)';
+		return `extra/git 2.40.1-1 [installed]
+    the fast distributed version control system
+extra/github-cli 2.30.0-1
+    The GitHub CLI`;
+	},
+
+	'pacman -R': (pkg) => {
+		if (!pkg) return 'error: no targets specified (use -h for help)';
+		return `checking dependencies...
+
+Packages (1) ${pkg}-1.0.0-1
+
+Total Removed Size:  13.37 MiB
+
+:: Do you want to remove these packages? [Y/n]`;
+	},
+
+	'pacman -Rs': (pkg) => COMMANDS['pacman -R'](pkg),
+
+	'pacman -Q': () => `git 2.40.1-1
+vim 9.0.1000-1
+curl 8.0.1-1
+wget 1.21.3-1
+htop 3.2.2-1
+neofetch 7.1.0-4`,
+
+	'pacman -Qi': (pkg) => {
+		if (!pkg) return 'error: no targets specified (use -h for help)';
+		return `Name            : ${pkg}
+Version         : 1.0.0-1
+Description     : Simulated package
+Architecture    : x86_64
+URL             : https://zonian.dev
+Licenses        : MIT
+Groups          : None
+Provides        : None
+Depends On      : glibc
+Optional Deps   : None
+Required By     : None
+Optional For    : None
+Conflicts With  : None
+Replaces        : None
+Installed Size  : 13.37 MiB
+Packager        : Zonian <zonian@spanix.team>
+Build Date      : Sun 18 Jan 2026 13:37:00 UTC
+Install Date    : Sun 18 Jan 2026 13:37:00 UTC
+Install Reason  : Explicitly installed
+Install Script  : No
+Validated By    : Signature`;
+	},
+
+	'pacman -Qe': () => `git 2.40.1-1
+vim 9.0.1000-1
+htop 3.2.2-1`,
+
+	'pacman -Sc': () => `
+Packages to keep:
+  All locally installed packages
+
+Cache directory: /var/cache/pacman/pkg/
+:: Do you want to remove all other packages from cache? [Y/n]`,
+
+	// Nix/NixOS
+	nix: () => `Usage: nix [OPTIONS] COMMAND
+
+Available commands:
+    build           Build a derivation or fetch a store path
+    develop         Run a bash shell that provides the build environment
+    flake           Manage Nix flakes
+    help            Show help for a command
+    profile         Manage Nix profiles
+    repl            Start an interactive environment for evaluating Nix
+    run             Run a Nix application
+    search          Search for packages
+    shell           Run a shell in which the specified packages are available
+
+For more information, run 'nix help <COMMAND>'.`,
+
+	'nix --version': () => `nix (Nix) 2.13.3`,
+
+	'nix-env': () => `Usage: nix-env [OPTIONS...] [ARGUMENTS...]
+
+Operations:
+  --install / -i        install packages
+  --upgrade / -u        upgrade packages
+  --uninstall / -e      uninstall packages
+  --query / -q          query installed packages
+  --list-generations    list profile generations
+
+Options:
+  --profile / -p PATH   use specified profile
+  --file / -f FILE      evaluate FILE
+  --attr / -A ATTR      select derivation by attribute`,
+
+	'nix-env -q': () => `nix-2.13.3
+git-2.40.1
+vim-9.0.1000
+htop-3.2.2
+neofetch-7.1.0
+curl-8.0.1
+wget-1.21.3`,
+
+	'nix-env -qa': () => `firefox-120.0
+chromium-119.0.6045.199
+vscode-1.85.0
+git-2.40.1
+vim-9.0.1000
+emacs-29.1
+docker-24.0.7
+kubernetes-1.28.4`,
+
+	'nix-env -i': (pkg) => {
+		if (!pkg) return 'error: no package specified';
+		return `installing '${pkg}'
+these derivations will be built:
+  /nix/store/hash-${pkg}.drv
+building '/nix/store/hash-${pkg}.drv'...
+created 42 symlinks in user environment`;
+	},
+
+	'nix-env -e': (pkg) => {
+		if (!pkg) return 'error: no package specified';
+		return `uninstalling '${pkg}'`;
+	},
+
+	'nix-shell': () => `these 42 derivations will be built:
+  /nix/store/hash-bash-5.2.drv
+  /nix/store/hash-coreutils-9.1.drv
+building '/nix/store/hash-bash-5.2.drv'...
+building '/nix/store/hash-coreutils-9.1.drv'...
+
+[nix-shell:~/zonian]$`,
+
+	'nix-collect-garbage': () => `finding garbage collector roots...
+deleting garbage...
+deleting '/nix/store/trash-hash1'
+deleting '/nix/store/trash-hash2'
+deleting '/nix/store/trash-hash3'
+1337 store paths deleted, 4.20 GiB freed`,
+
+	'nix-store': () => `Usage: nix-store [OPTIONS...] [ARGUMENTS...]
+
+Operations:
+  --realise / -r        realise specified store paths
+  --add                 add paths to Nix store
+  --delete              delete store paths
+  --query / -q          query information
+  --gc                  run garbage collector`,
+
+	// DNF/YUM (Fedora/RHEL)
+	dnf: () => `usage: dnf [options] COMMAND
+
+List of Main Commands:
+
+alias                     List or create command aliases
+autoremove                remove all unneeded packages
+check                     check for problems in the packagedb
+check-update              check for available package upgrades
+clean                     remove cached data
+deplist                   List package's dependencies
+distro-sync               synchronize installed packages to versions
+downgrade                 Downgrade a package
+group                     display, or use, the groups information
+help                      display a helpful usage message
+history                   display, or use, the transaction history
+info                      display details about a package or group
+install                   install a package or packages
+list                      list a package or groups of packages
+makecache                 generate the metadata cache
+mark                      mark or unmark installed packages
+module                    Interact with Modules
+provides                  find what package provides the given value
+reinstall                 reinstall a package
+remove                    remove a package or packages
+repolist                  display the configured software repositories
+repoquery                 search for packages matching keyword
+repository-packages       run commands on top of all packages in given repository
+search                    search package details for the given string
+shell                     run an interactive DNF shell
+swap                      run an interactive DNF mod for remove and install one spec
+updateinfo                display advisories about packages
+upgrade                   upgrade a package or packages
+upgrade-minimal           upgrade, but only 'newest' package match`,
+
+	'dnf update': () => `Fedora 39 - x86_64                              42 MB/s |  83 MB     00:01
+Fedora 39 - x86_64 - Updates                    21 MB/s |  28 MB     00:01
+Last metadata expiration check: 0:00:01 ago on Sun 18 Jan 2026.
+Dependencies resolved.
+Nothing to do.
+Complete!`,
+
+	'dnf upgrade': () => COMMANDS['dnf update'](),
+
+	'dnf install': (pkg) => {
+		if (!pkg) return 'Error: No packages marked for install.';
+		return `Last metadata expiration check: 0:00:42 ago.
+Dependencies resolved.
+================================================================================
+ Package         Arch           Version              Repository          Size
+================================================================================
+Installing:
+ ${pkg}          x86_64         1.0.0-1.fc39         fedora             1.3 M
+
+Transaction Summary
+================================================================================
+Install  1 Package
+
+Total download size: 1.3 M
+Installed size: 4.2 M
+Is this ok [y/N]:`;
+	},
+
+	'dnf remove': (pkg) => {
+		if (!pkg) return 'Error: No packages marked for removal.';
+		return `Dependencies resolved.
+================================================================================
+ Package         Arch           Version              Repository          Size
+================================================================================
+Removing:
+ ${pkg}          x86_64         1.0.0-1.fc39         @fedora            4.2 M
+
+Transaction Summary
+================================================================================
+Remove  1 Package
+
+Freed space: 4.2 M
+Is this ok [y/N]:`;
+	},
+
+	'dnf search': (query) => {
+		if (!query) return 'Error: No search term specified.';
+		return `Last metadata expiration check: 0:13:37 ago.
+====================== Name Exactly Matched: ${query} ======================
+${query}.x86_64 : Simulated package
+====================== Name Matched: ${query} ==============================
+${query}-devel.x86_64 : Development files for ${query}`;
+	},
+
+	'dnf list': () => `Installed Packages
+git.x86_64                    2.40.1-1.fc39              @updates
+vim-enhanced.x86_64           9.0.1000-1.fc39            @fedora
+curl.x86_64                   8.0.1-1.fc39               @updates`,
+
+	'dnf list installed': () => COMMANDS['dnf list'](),
+
+	yum: () =>
+		`Yum command has been deprecated, redirecting to '/usr/bin/dnf'.
+See 'man dnf' and 'man yum2dnf' for more information.
+
+` + COMMANDS.dnf(),
+
+	'yum update': () => COMMANDS['dnf update'](),
+	'yum install': (pkg) => COMMANDS['dnf install'](pkg),
+
+	// Systemctl
+	systemctl: () => `Usage: systemctl [OPTIONS...] COMMAND ...
+
+Query or send control commands to the system manager.
+
+Unit Commands:
+  list-units [PATTERN...]             List units currently in memory
+  list-sockets [PATTERN...]           List socket units currently in memory
+  list-timers [PATTERN...]            List timer units currently in memory
+  start UNIT...                       Start (activate) one or more units
+  stop UNIT...                        Stop (deactivate) one or more units
+  reload UNIT...                      Reload one or more units
+  restart UNIT...                     Start or restart one or more units
+  try-restart UNIT...                 Restart one or more units if active
+  reload-or-restart UNIT...           Reload one or more units if possible
+  enable UNIT...                      Enable one or more unit files
+  disable UNIT...                     Disable one or more unit files
+  status [PATTERN...|PID...]          Show runtime status of units
+  is-active PATTERN...                Check whether units are active
+  is-failed PATTERN...                Check whether units are failed
+  is-enabled PATTERN...               Check whether unit files are enabled
+
+System Commands:
+  reboot                              Shut down and reboot the system
+  poweroff                            Shut down and power-off the system
+  suspend                             Suspend the system
+  hibernate                           Hibernate the system`,
+
+	'systemctl status': () => `● SpanixTeam
+    State: running
+     Jobs: 0 queued
+   Failed: 0 units
+    Since: Mon 2025-12-09 00:00:00 UTC; 42 days ago
+   CGroup: /
+           ├─user.slice
+           │ └─user-1000.slice
+           │   ├─session-1.scope
+           │   └─user@1000.service
+           ├─system.slice
+           │ ├─nginx.service
+           │ ├─sshd.service
+           │ └─docker.service`,
+
+	'systemctl status nginx': () => `● nginx.service - A high performance web server
+     Loaded: loaded (/lib/systemd/system/nginx.service; enabled; preset: enabled)
+     Active: active (running) since Mon 2025-12-09 00:00:00 UTC; 42 days ago
+       Docs: man:nginx(8)
+   Main PID: 1338 (nginx)
+      Tasks: 5 (limit: 4915)
+     Memory: 12.4M
+        CPU: 1min 33.7s
+     CGroup: /system.slice/nginx.service
+             ├─1338 "nginx: master process /usr/sbin/nginx -g daemon on; master_process on;"
+             └─1339 "nginx: worker process"
+
+Jan 18 13:37:00 SpanixTeam systemd[1]: Starting nginx.service...
+Jan 18 13:37:00 SpanixTeam systemd[1]: Started nginx.service.`,
+
+	'systemctl start': (service) => {
+		if (!service) return 'Usage: systemctl start UNIT...';
+		return `==== AUTHENTICATING FOR org.freedesktop.systemd1.manage-units ===
+Authentication is required to start '${service}'.
+Authenticating as: zonian
+polkit-agent-helper-1: pam_authenticate failed: Authentication failure
+Failed to start ${service}: Access denied`;
+	},
+
+	'systemctl stop': (service) => {
+		if (!service) return 'Usage: systemctl stop UNIT...';
+		return `==== AUTHENTICATING FOR org.freedesktop.systemd1.manage-units ===
+Authentication is required to stop '${service}'.
+Failed to stop ${service}: Access denied`;
+	},
+
+	'systemctl restart': (service) => {
+		if (!service) return 'Usage: systemctl restart UNIT...';
+		return COMMANDS['systemctl start'](service);
+	},
+
+	'systemctl enable': (service) => {
+		if (!service) return 'Usage: systemctl enable UNIT...';
+		return `==== AUTHENTICATING FOR org.freedesktop.systemd1.manage-unit-files ===
+Authentication is required to manage system service or unit files.
+Failed to enable ${service}: Access denied`;
+	},
+
+	'systemctl disable': (service) => COMMANDS['systemctl enable'](service),
+
+	'systemctl list-units': () => `UNIT                          LOAD   ACTIVE SUB       DESCRIPTION
+-.mount                       loaded active mounted   Root Mount
+boot-efi.mount                loaded active mounted   /boot/efi
+dev-hugepages.mount           loaded active mounted   Huge Pages File System
+dev-mqueue.mount              loaded active mounted   POSIX Message Queue File System
+nginx.service                 loaded active running   A high performance web server
+sshd.service                  loaded active running   OpenSSH server daemon
+docker.service                loaded active running   Docker Application Container
+systemd-journald.service      loaded active running   Journal Service
+
+LOAD   = Reflects whether the unit definition was properly loaded.
+ACTIVE = The high-level unit activation state, i.e. generalization of SUB.
+SUB    = The low-level unit activation state, values depend on unit type.
+8 loaded units listed.`,
+
+	'systemctl is-active': (service) => {
+		if (!service) return 'Usage: systemctl is-active UNIT...';
+		return Math.random() > 0.5 ? 'active' : 'inactive';
+	},
+
+	'systemctl is-enabled': (service) => {
+		if (!service) return 'Usage: systemctl is-enabled UNIT...';
+		return Math.random() > 0.5 ? 'enabled' : 'disabled';
+	},
+
+	// Service
+	service: () =>
+		`Usage: service < option > | --status-all | [ service_name [ command | --full-restart ] ]`,
+
+	'service --status-all': () => ` [ + ]  nginx
+ [ + ]  ssh
+ [ + ]  docker
+ [ - ]  apache2
+ [ ? ]  cron`,
+
+	'service nginx status': () => COMMANDS['systemctl status nginx'](),
+	'service nginx start': () => COMMANDS['systemctl start']('nginx'),
+	'service nginx stop': () => COMMANDS['systemctl stop']('nginx'),
+	'service nginx restart': () => COMMANDS['systemctl restart']('nginx'),
+
+	// Journalctl
+	journalctl: () => `Usage: journalctl [OPTIONS...] [MATCHES...]
+
+Query the journal.
+
+Options:
+  -n, --lines[=INTEGER]        Number of journal entries to show
+  -f, --follow                 Follow the journal
+  -e, --pager-end              Immediately jump to the end in the pager
+  -u, --unit=UNIT              Show logs from the specified unit
+  -p, --priority=RANGE         Show entries with the specified priority
+  -k, --dmesg                  Show kernel message log (same as -b)
+  -b, --boot[=ID]              Show messages from a specific boot
+      --list-boots             Show terse information about recorded boots
+  -S, --since=DATE             Show entries not older than the specified date
+  -U, --until=DATE             Show entries not newer than the specified date`,
+
+	'journalctl -n 10':
+		() => `-- Logs begin at Mon 2025-12-09 00:00:00 UTC, end at Sun 2026-01-18 13:37:00 UTC. --
+Jan 18 13:30:00 SpanixTeam systemd[1]: Started Session 1 of user zonian.
+Jan 18 13:31:00 SpanixTeam kernel: [42424.242424] NVRM: GPU at PCI:0000:01:00: GPU-deadbeef
+Jan 18 13:32:00 SpanixTeam NetworkManager[666]: <info>  [1705584720.0000] device (eth0): state change
+Jan 18 13:33:00 SpanixTeam systemd[1]: nginx.service: Succeeded.
+Jan 18 13:34:00 SpanixTeam kernel: [42424.424242] zonian: All systems operational
+Jan 18 13:35:00 SpanixTeam sshd[4242]: Accepted publickey for zonian from 192.168.1.100
+Jan 18 13:36:00 SpanixTeam systemd[1]: Started user@1000.service - User Manager for UID 1000.
+Jan 18 13:37:00 SpanixTeam kernel: [42425.000000] Coffee level: optimal
+Jan 18 13:37:00 SpanixTeam dockerd[3141]: Container started: portfolio-web
+Jan 18 13:37:00 SpanixTeam systemd[1]: Reached target Multi-User System.`,
+
+	'journalctl -n 5': () => `-- Logs begin at Mon 2025-12-09 00:00:00 UTC --
+Jan 18 13:37:00 SpanixTeam systemd[1]: Started Session 1
+Jan 18 13:37:01 SpanixTeam kernel: All systems operational
+Jan 18 13:37:02 SpanixTeam nginx[1338]: Server started on port 80
+Jan 18 13:37:03 SpanixTeam sshd[4242]: Accepted publickey for zonian
+Jan 18 13:37:04 SpanixTeam dockerd[3141]: Container health: OK`,
+
+	'journalctl -f': () => `-- Logs begin at Mon 2025-12-09 00:00:00 UTC. --
+Following journal... (Press Ctrl+C to stop)
+Jan 18 13:37:00 SpanixTeam systemd[1]: Started session.
+Jan 18 13:37:05 SpanixTeam kernel: System running normally.`,
+
+	'journalctl -u nginx':
+		() => `-- Logs begin at Mon 2025-12-09 00:00:00 UTC, end at Sun 2026-01-18 13:37:00 UTC. --
+Jan 18 13:37:00 SpanixTeam systemd[1]: Starting nginx.service...
+Jan 18 13:37:00 SpanixTeam nginx[1338]: nginx: configuration file /etc/nginx/nginx.conf test is successful
+Jan 18 13:37:00 SpanixTeam systemd[1]: Started nginx.service.
+Jan 18 13:37:05 SpanixTeam nginx[1338]: 192.168.1.100 - - [18/Jan/2026:13:37:05 +0000] "GET / HTTP/1.1" 200`,
+
+	'journalctl -p err':
+		() => `-- Logs begin at Mon 2025-12-09 00:00:00 UTC, end at Sun 2026-01-18 13:37:00 UTC. --
+Jan 15 10:23:45 SpanixTeam systemd[1]: Failed to start some-service.service.
+Jan 16 14:56:12 SpanixTeam kernel: [1234567.890123] Out of memory: Kill process 9876`,
+
+	'journalctl --since today': () => COMMANDS['journalctl -n 10'](),
+	'journalctl --since "1 hour ago"': () => COMMANDS['journalctl -n 10'](),
+
+	// IP commands
+	ip: () => `Usage: ip [ OPTIONS ] OBJECT { COMMAND | help }
+       ip [ -force ] -batch filename
+where  OBJECT := { link | address | addrlabel | route | rule | neigh | ntable |
+                   tunnel | tuntap | maddress | mroute | mrule | monitor | xfrm |
+                   netns | l2tp | fou | macsec | tcp_metrics | token | netconf | ila |
+                   vrf | sr | nexthop | mptcp }
+       OPTIONS := { -V[ersion] | -s[tatistics] | -d[etails] | -r[esolve] |
+                    -h[uman-readable] | -iec | -j[son] | -p[retty] |
+                    -f[amily] { inet | inet6 | mpls | bridge | link } |
+                    -4 | -6 | -I | -D | -M | -B | -0 |
+                    -l[oops] { maximum-addr-flush-attempts } | -br[ief] |
+                    -o[neline] | -t[imestamp] | -ts[hort] | -b[atch] [filename] |
+                    -rc[vbuf] [size] | -n[etns] name | -N[umeric] | -a[ll] |
+                    -c[olor]}`,
+
+	'ip addr':
+		() => `1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host
+       valid_lft forever preferred_lft forever
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+    link/ether 42:01:0a:84:00:02 brd ff:ff:ff:ff:ff:ff
+    inet 10.132.0.2/32 scope global dynamic eth0
+       valid_lft 86396sec preferred_lft 86396sec
+    inet6 fe80::4001:aff:fe84:2/64 scope link
+       valid_lft forever preferred_lft forever`,
+
+	'ip address': () => COMMANDS['ip addr'](),
+	'ip a': () => COMMANDS['ip addr'](),
+
+	'ip link':
+		() => `1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP mode DEFAULT group default qlen 1000
+    link/ether 42:01:0a:84:00:02 brd ff:ff:ff:ff:ff:ff`,
+
+	'ip route': () => `default via 10.132.0.1 dev eth0 proto dhcp src 10.132.0.2 metric 100
+10.132.0.1 dev eth0 proto dhcp scope link src 10.132.0.2 metric 100`,
+
+	'ip r': () => COMMANDS['ip route'](),
+
+	'ip neigh': () => `10.132.0.1 dev eth0 lladdr fe:ed:ca:fe:be:ef REACHABLE
+10.132.0.3 dev eth0 lladdr de:ad:be:ef:ca:fe STALE`,
+
+	// Ifconfig
+	ifconfig: () => `eth0: flags=4163<UP,BROADCAST,RUNNING,MULTICAST>  mtu 1500
+        inet 10.132.0.2  netmask 255.255.255.255  broadcast 0.0.0.0
+        inet6 fe80::4001:aff:fe84:2  prefixlen 64  scopeid 0x20<link>
+        ether 42:01:0a:84:00:02  txqueuelen 1000  (Ethernet)
+        RX packets 1337420  bytes 133742000 (127.5 MiB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 420133  bytes 42013370 (40.0 MiB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0
+
+lo: flags=73<UP,LOOPBACK,RUNNING>  mtu 65536
+        inet 127.0.0.1  netmask 255.0.0.0
+        inet6 ::1  prefixlen 128  scopeid 0x10<host>
+        loop  txqueuelen 1000  (Local Loopback)
+        RX packets 42  bytes 4200 (4.1 KiB)
+        RX errors 0  dropped 0  overruns 0  frame 0
+        TX packets 42  bytes 4200 (4.1 KiB)
+        TX errors 0  dropped 0 overruns 0  carrier 0  collisions 0`,
+
+	// Netstat
+	netstat: () => `Active Internet connections (w/o servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State
+tcp        0      0 10.132.0.2:22           192.168.1.100:54321     ESTABLISHED
+tcp        0      0 10.132.0.2:80           192.168.1.101:12345     TIME_WAIT
+tcp6       0      0 :::80                   :::*                    LISTEN
+tcp6       0      0 :::22                   :::*                    LISTEN`,
+
+	'netstat -tulpn': () => `Active Internet connections (only servers)
+Proto Recv-Q Send-Q Local Address           Foreign Address         State       PID/Program name
+tcp        0      0 0.0.0.0:22              0.0.0.0:*               LISTEN      4242/sshd
+tcp        0      0 0.0.0.0:80              0.0.0.0:*               LISTEN      1338/nginx
+tcp6       0      0 :::22                   :::*                    LISTEN      4242/sshd
+tcp6       0      0 :::80                   :::*                    LISTEN      1338/nginx`,
+
+	'netstat -rn': () => `Kernel IP routing table
+Destination     Gateway         Genmask         Flags   MSS Window  irtt Iface
+0.0.0.0         10.132.0.1      0.0.0.0         UG        0 0          0 eth0
+10.132.0.1      0.0.0.0         255.255.255.255 UH        0 0          0 eth0`,
+
+	// SSH
+	ssh: () => `usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-B bind_interface]
+           [-b bind_address] [-c cipher_spec] [-D [bind_address:]port]
+           [-E log_file] [-e escape_char] [-F configfile] [-I pkcs11]
+           [-i identity_file] [-J [user@]host[:port]] [-L address]
+           [-l login_name] [-m mac_spec] [-O ctl_cmd] [-o option] [-p port]
+           [-Q query_option] [-R address] [-S ctl_path] [-W host:port]
+           [-w local_tun[:remote_tun]] destination [command]`,
+
+	'ssh-keygen':
+		() => `usage: ssh-keygen [-q] [-b bits] [-C comment] [-f output_keyfile] [-m format]
+                  [-t dsa | ecdsa | ecdsa-sk | ed25519 | ed25519-sk | rsa]
+                  [-N new_passphrase] [-O option] [-w provider]`,
+
+	'ssh-keygen -t ed25519': () => `Generating public/private ed25519 key pair.
+Enter file in which to save the key (/home/zonian/.ssh/id_ed25519):`,
+
+	'ssh-keygen -t rsa': () => `Generating public/private rsa key pair.
+Enter file in which to save the key (/home/zonian/.ssh/id_rsa):`,
+
+	// Firewall
+	ufw: () => `Usage: ufw COMMAND
+
+Commands:
+ enable                          enables the firewall
+ disable                         disables the firewall
+ default ARG                     set default policy
+ logging LEVEL                   set logging to LEVEL
+ allow ARGS                      add allow rule
+ deny ARGS                       add deny rule
+ reject ARGS                     add reject rule
+ limit ARGS                      add limit rule
+ delete RULE|NUM                 delete RULE
+ insert NUM RULE                 insert RULE at NUM
+ route RULE                      add route RULE
+ route delete RULE|NUM           delete route RULE
+ route insert NUM RULE           insert route RULE at NUM
+ reload                          reload firewall
+ reset                           reset firewall
+ status                          show firewall status
+ status numbered                 show firewall status as numbered list of RULES
+ status verbose                  show verbose firewall status
+ show ARG                        show firewall report
+ version                         display version information`,
+
+	'ufw status': () => `Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere
+80/tcp                     ALLOW       Anywhere
+443/tcp                    ALLOW       Anywhere
+22/tcp (v6)                ALLOW       Anywhere (v6)
+80/tcp (v6)                ALLOW       Anywhere (v6)
+443/tcp (v6)               ALLOW       Anywhere (v6)`,
+
+	'ufw status verbose': () => `Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    Anywhere
+80/tcp                     ALLOW IN    Anywhere
+443/tcp                    ALLOW IN    Anywhere`,
+
+	'ufw enable': () =>
+		`Command may disrupt existing ssh connections. Proceed with operation (y|n)?`,
+
+	'ufw disable': () => `Firewall stopped and disabled on system startup`,
+
+	'ufw allow': (port) => {
+		if (!port) return "ERROR: Need 'to' or 'from' clause";
+		return `Rule added
+Rule added (v6)`;
+	},
+
+	'ufw deny': (port) => {
+		if (!port) return "ERROR: Need 'to' or 'from' clause";
+		return `Rule added
+Rule added (v6)`;
+	},
+
+	// Iptables
+	iptables: () => `iptables v1.8.7
+
+Usage: iptables -[ACD] chain rule-specification [options]
+       iptables -I chain [rulenum] rule-specification [options]
+       iptables -R chain rulenum rule-specification [options]
+       iptables -D chain rulenum [options]
+       iptables -[LS] [chain [rulenum]] [options]
+       iptables -[FZ] [chain] [options]
+       iptables -[NX] chain
+       iptables -E old-chain-name new-chain-name
+       iptables -P chain target [options]
+       iptables -h (print this help information)
+
+Commands:
+  --append  -A chain            Append to chain
+  --check   -C chain            Check for the existence of a rule
+  --delete  -D chain            Delete matching rule from chain
+  --delete  -D chain rulenum    Delete rule rulenum (1 = first) from chain
+  --insert  -I chain [rulenum]  Insert in chain as rulenum (default 1=first)
+  --replace -R chain rulenum    Replace rule rulenum (1 = first) in chain
+  --list    -L [chain [rulenum]] List the rules in a chain or all chains
+  --flush   -F [chain]          Delete all rules in  chain or all chains
+  --zero    -Z [chain [rulenum]] Zero counters in chain or all chains`,
+
+	'iptables -L': () => `Chain INPUT (policy ACCEPT)
+target     prot opt source               destination
+ACCEPT     tcp  --  anywhere             anywhere             tcp dpt:ssh
+ACCEPT     tcp  --  anywhere             anywhere             tcp dpt:http
+ACCEPT     tcp  --  anywhere             anywhere             tcp dpt:https
+
+Chain FORWARD (policy ACCEPT)
+target     prot opt source               destination
+
+Chain OUTPUT (policy ACCEPT)
+target     prot opt source               destination`,
+
+	'iptables -L -n': () => `Chain INPUT (policy ACCEPT)
+target     prot opt source               destination
+ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:22
+ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:80
+ACCEPT     tcp  --  0.0.0.0/0            0.0.0.0/0            tcp dpt:443`,
+
+	'iptables -S': () => `-P INPUT ACCEPT
+-P FORWARD ACCEPT
+-P OUTPUT ACCEPT
+-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 80 -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 443 -j ACCEPT`,
+
+	// Firewalld
+	'firewall-cmd': () => `Usage: firewall-cmd [OPTIONS...]
+
+General Options
+  -h, --help           Prints a short help text and exists
+  -V, --version        Print the version string of firewalld
+  -q, --quiet          Do not print status messages
+
+Status Options
+  --state              Return and print firewalld state
+  --reload             Reload firewall and keep state information
+  --complete-reload    Reload firewall and lose state information
+  --runtime-to-permanent  Create permanent from runtime configuration
+
+Zone Options
+  --get-default-zone   Print default zone for connections and interfaces
+  --set-default-zone=<zone>
+                       Set default zone
+  --get-active-zones   Print currently active zones
+  --get-zones          Print predefined zones
+  --list-all           List everything added for or enabled in a zone`,
+
+	'firewall-cmd --state': () => `running`,
+
+	'firewall-cmd --get-default-zone': () => `public`,
+
+	'firewall-cmd --get-active-zones': () => `public
+  interfaces: eth0`,
+
+	'firewall-cmd --list-all': () => `public (active)
+  target: default
+  icmp-block-inversion: no
+  interfaces: eth0
+  sources:
+  services: dhcpv6-client http https ssh
+  ports:
+  protocols:
+  masquerade: no
+  forward-ports:
+  source-ports:
+  icmp-blocks:
+  rich rules:`,
+
+	'firewall-cmd --list-services': () => `dhcpv6-client http https ssh`,
+
+	'firewall-cmd --list-ports': () => `80/tcp 443/tcp 22/tcp`,
+
+	// File operations
+	rm: () => `rm: missing operand
+Try 'rm --help' for more information.`,
+
+	'rm --help': () => `Usage: rm [OPTION]... [FILE]...
+Remove (unlink) the FILE(s).
+
+  -f, --force           ignore nonexistent files and arguments, never prompt
+  -i                    prompt before every removal
+  -I                    prompt once before removing more than three files
+  -r, -R, --recursive   remove directories and their contents recursively
+  -d, --dir             remove empty directories
+  -v, --verbose         explain what is being done
+      --help     display this help and exit
+      --version  output version information and exit
+
+By default, rm does not remove directories.  Use the --recursive (-r or -R)
+option to remove each listed directory, too, along with all of its contents.`,
+
+	'rm -rf': () => `rm: missing operand
+Try 'rm --help' for more information.`,
+
+	// cp
+	cp: () => `cp: missing file operand
+Try 'cp --help' for more information.`,
+
+	'cp --help': () => `Usage: cp [OPTION]... SOURCE DEST
+  or:  cp [OPTION]... SOURCE... DIRECTORY
+Copy SOURCE to DEST, or multiple SOURCE(s) to DIRECTORY.
+
+  -a, --archive                same as -dR --preserve=all
+  -f, --force                  if an existing destination file cannot be opened, remove it
+  -i, --interactive            prompt before overwrite
+  -n, --no-clobber             do not overwrite an existing file
+  -r, -R, --recursive          copy directories recursively
+  -u, --update                 copy only when the SOURCE file is newer
+  -v, --verbose                explain what is being done`,
+
+	// mv
+	mv: () => `mv: missing file operand
+Try 'mv --help' for more information.`,
+
+	'mv --help': () => `Usage: mv [OPTION]... SOURCE DEST
+  or:  mv [OPTION]... SOURCE... DIRECTORY
+Rename SOURCE to DEST, or move SOURCE(s) to DIRECTORY.
+
+  -f, --force                  do not prompt before overwriting
+  -i, --interactive            prompt before overwrite
+  -n, --no-clobber             do not overwrite an existing file
+  -u, --update                 move only when the SOURCE file is newer
+  -v, --verbose                explain what is being done`,
+
+	// chmod
+	chmod: () => `chmod: missing operand
+Try 'chmod --help' for more information.`,
+
+	'chmod --help': () => `Usage: chmod [OPTION]... MODE[,MODE]... FILE...
+  or:  chmod [OPTION]... OCTAL-MODE FILE...
+  or:  chmod [OPTION]... --reference=RFILE FILE...
+Change the mode of each FILE to MODE.
+
+  -c, --changes          like verbose but report only when a change is made
+  -f, --silent, --quiet  suppress most error messages
+  -v, --verbose          output a diagnostic for every file processed
+  -R, --recursive        change files and directories recursively
+      --help     display this help and exit
+
+Each MODE is of the form '[ugoa]*([-+=]([rwxXst]*|[ugo]))+|[-+=][0-7]+'`,
+
+	// chown
+	chown: () => `chown: missing operand
+Try 'chown --help' for more information.`,
+
+	'chown --help': () => `Usage: chown [OPTION]... [OWNER][:[GROUP]] FILE...
+  or:  chown [OPTION]... --reference=RFILE FILE...
+Change the owner and/or group of each FILE to OWNER and/or GROUP.
+
+  -c, --changes          like verbose but report only when a change is made
+  -f, --silent, --quiet  suppress most error messages
+  -v, --verbose          output a diagnostic for every file processed
+  -R, --recursive        operate on files and directories recursively
+      --help     display this help and exit`,
+
+	// System
+	whoami: () => 'zonian',
+
+	clear: () => {
+		hideTerminalOutput();
+		return '';
+	},
+	cls: () => {
+		hideTerminalOutput();
+		return '';
+	},
+
+	dmesg: () => `[    0.000000] Linux version 6.6.9-zonian (zonian@SpanixTeam)
+[    0.000000] Command line: BOOT_IMAGE=/vmlinuz root=UUID=...
+[    0.000000] x86/fpu: Supporting XSAVE feature 0x001: 'x87 floating point registers'
+[    0.000000] x86/fpu: xstate_offset[2]:  576, xstate_sizes[2]:  256
+[    1.337420] Coffee subsystem initialized
+[   42.424242] All systems operational
+[13337.000000] zonian: Ready for production`,
+
+	'dmesg | tail': () => `[13330.123456] eth0: link up, 1000Mbps, full duplex
+[13331.234567] docker0: port 1 entered forwarding state
+[13332.345678] nginx: Server started successfully
+[13333.456789] systemd[1]: Started Daily Cleanup of Temporary Directories
+[13334.567890] systemd[1]: Starting Update UTMP about System Boot/Shutdown
+[13335.678901] CPU: All processors operational
+[13336.789012] Memory: 10GB/16GB available
+[13337.000000] zonian: Ready for production`,
+	// Disk
+	lsblk: () => `NAME   MAJ:MIN RM   SIZE RO TYPE MOUNTPOINTS
+nvme0n1  259:0    0   100G  0 disk
+├─nvme0n1p1
+│      259:1    0   512M  0 part /boot/efi
+└─nvme0n1p2
+       259:2    0  99.5G  0 part /`,
+
+	'lsblk -f':
+		() => `NAME   FSTYPE FSVER LABEL UUID                                 FSAVAIL FSUSE% MOUNTPOINTS
+nvme0n1
+├─nvme0n1p1
+│      vfat   FAT32       1234-5678                               384M    26% /boot/efi
+└─nvme0n1p2
+       ext4   1.0         a1b2c3d4-e5f6-7890-abcd-ef1234567890     30G    22% /`,
+
+	fdisk: () => `Usage:
+ fdisk [options] <disk>      change partition table
+ fdisk [options] -l [<disk>] list partition table(s)
+
+Display or manipulate a disk partition table.
+
+Options:
+ -b, --sector-size <size>      physical and logical sector size
+ -B, --protect-boot            don't erase bootbits when creating a new label
+ -c, --compatibility[=<mode>]  mode is 'dos' or 'nondos' (default)
+ -L, --color[=<when>]          colorize output (auto, always or never)
+ -l, --list                    display partitions and exit`,
+
+	'fdisk -l': () => `Disk /dev/nvme0n1: 100 GiB, 107374182400 bytes, 209715200 sectors
+Disk model: Samsung SSD 970 EVO
+Units: sectors of 1 * 512 = 512 bytes
+Sector size (logical/physical): 512 bytes / 512 bytes
+I/O size (minimum/optimal): 512 bytes / 512 bytes
+Disklabel type: gpt
+Disk identifier: A1B2C3D4-E5F6-7890-ABCD-EF1234567890
+
+Device           Start       End   Sectors  Size Type
+/dev/nvme0n1p1    2048   1050623   1048576  512M EFI System
+/dev/nvme0n1p2 1050624 209713151 208662528 99.5G Linux filesystem`,
+
+	mount: () => `sysfs on /sys type sysfs (rw,nosuid,nodev,noexec,relatime)
+proc on /proc type proc (rw,nosuid,nodev,noexec,relatime)
+/dev/nvme0n1p2 on / type ext4 (rw,relatime,errors=remount-ro)
+/dev/nvme0n1p1 on /boot/efi type vfat (rw,relatime)
+tmpfs on /run type tmpfs (rw,nosuid,nodev,size=1638400k,mode=755)
+tmpfs on /dev/shm type tmpfs (rw,nosuid,nodev)`,
+
+	du: () => `Usage: du [OPTION]... [FILE]...
+  or:  du [OPTION]... --files0-from=F
+Summarize disk usage of the set of FILEs, recursively for directories.
+
+  -a, --all             write counts for all files, not just directories
+  -h, --human-readable  print sizes in human readable format
+  -s, --summarize       display only a total for each argument`,
+
+	'du -h': () => `4.0K	./.ssh
+8.0K	./projects/portfolio
+12K	./projects/webapp
+24K	./projects
+4.0K	./socials
+137K	.`,
+
+	'du -sh': () => `137K	.`,
+	// File listings
+	ls: () => {
+		const items = DIRECTORIES[currentDirectory] || [];
+		if (items.length === 0) return '';
+
+		const files = Object.keys(FILES)
+			.filter((f) => {
+				const parts = f.split('/');
+				const dir = parts.slice(0, -1).join('/') || '/home/zonian';
+				return dir === currentDirectory.replace(/^\/home\/zonian\/?/, '/home/zonian');
+			})
+			.map((f) => f.split('/').pop());
+
+		const allItems = [...new Set([...items, ...files])];
+		return allItems
+			.map((item) => {
+				const isDir = items.includes(item);
+				return isDir
+					? `drwxr-xr-x  2 zonian spanixteam  4096 Jan 18 2026 ${item}`
+					: `-rw-r--r--  1 zonian spanixteam  ${Math.floor(Math.random() * 9999)} Jan 18 2026 ${item}`;
+			})
+			.join('\n');
+	},
+
+	'ls -l': () => {
+		return COMMANDS.ls();
+	},
 
 	'ls -la': () => `total 64
 drwxr-xr-x  8 zonian spanixteam  4096 Jan 18 2026 .
@@ -207,23 +1320,25 @@ drwx------  2 zonian spanixteam  4.0K Jan 18 2026 .ssh
 -rw-r--r--  1 zonian spanixteam  1.3K Jan 18 2026 README.md
 -rw-r--r--  1 zonian spanixteam   420 Jan 18 2026 .secrets
 -rw-r--r--  1 zonian spanixteam  3.4K Jan 18 2026 .bashrc`,
-
-	'ls .ssh': () => `total 16K
--rw-------  1 zonian spanixteam  3.2K Jan 18 2026 id_ed25519
--rw-r--r--  1 zonian spanixteam   745 Jan 18 2026 id_ed25519.pub
--rw-r--r--  1 zonian spanixteam  2.1K Jan 18 2026 known_hosts
--rw-r--r--  1 zonian spanixteam   442 Jan 18 2026 config`,
-
+	// File viewers/editors
 	cat: (file) => {
 		if (!file) return "cat: missing operand\nTry 'cat --help' for more information.";
-		const content = FILES[file] || FILES['/home/zonian/' + file];
+
+		let filePath = file.startsWith('/')
+			? file
+			: `${currentDirectory}/${file}`.replace('/home/zonian/', '');
+		const content = FILES[filePath] || FILES[file];
+
 		if (content === 'Permission denied') return `cat: ${file}: Permission denied`;
 		return content || `cat: ${file}: No such file or directory`;
 	},
 
 	vim: (file) => {
 		if (!file) file = '[No Name]';
-		const content = FILES[file] || FILES['/home/zonian/' + file] || '';
+		let filePath = file.startsWith('/')
+			? file
+			: `${currentDirectory}/${file}`.replace('/home/zonian/', '');
+		const content = FILES[filePath] || FILES[file] || '';
 		if (content === 'Permission denied') return `vim: ${file}: Permission denied`;
 
 		const lines = content.split('\n');
@@ -244,7 +1359,10 @@ ${display}
 
 	nano: (file) => {
 		if (!file) file = 'New Buffer';
-		const content = FILES[file] || FILES['/home/zonian/' + file] || '';
+		let filePath = file.startsWith('/')
+			? file
+			: `${currentDirectory}/${file}`.replace('/home/zonian/', '');
+		const content = FILES[filePath] || FILES[file] || '';
 		if (content === 'Permission denied') return `nano: ${file}: Permission denied`;
 
 		return `  GNU nano 7.2                    ${file}                    
@@ -255,8 +1373,316 @@ ${content}
 ^G Help      ^O Write Out ^W Where Is  ^K Cut
 ^X Exit      ^R Read File ^\\ Replace   ^U Paste`;
 	},
+	// Navigation
+	cd: (dir) => {
+		if (!dir || dir === '~') {
+			currentDirectory = '/home/zonian';
+			return '';
+		}
 
-	whoami: () => 'zonian',
+		if (dir === '..') {
+			const parts = currentDirectory.split('/').filter(Boolean);
+			parts.pop();
+			currentDirectory = '/' + parts.join('/') || '/';
+			return '';
+		}
+
+		if (dir === '/') {
+			currentDirectory = '/';
+			return '';
+		}
+
+		if (dir === 'projects' || dir === 'socials' || dir === '.ssh') {
+			const newPath = `${currentDirectory}/${dir}`.replace('//', '/');
+			if (DIRECTORIES[newPath]) {
+				currentDirectory = newPath;
+
+				if (dir === 'projects')
+					document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' });
+				if (dir === 'socials')
+					document.getElementById('socials')?.scrollIntoView({ behavior: 'smooth' });
+
+				return '';
+			}
+		}
+
+		return `cd: ${dir}: No such file or directory`;
+	},
+
+	history: () => {
+		return commandHistory.map((cmd, i) => `${String(i + 1).padStart(5)}  ${cmd}`).join('\n');
+	},
+
+	pwd: () => currentDirectory,
+
+	// Git
+	git: () => `usage: git [--version] [--help] [-C <path>] [-c <name>=<value>]
+           [--exec-path[=<path>]] [--html-path] [--man-path] [--info-path]
+           [-p | --paginate | -P | --no-pager] [--no-replace-objects] [--bare]
+           [--git-dir=<path>] [--work-tree=<path>] [--namespace=<name>]
+           <command> [<args>]
+
+These are common Git commands used in various situations:
+
+start a working area
+   clone      Clone a repository
+   init       Create an empty Git repository
+
+work on the current change
+   add        Add file contents to the index
+   mv         Move or rename a file
+   restore    Restore working tree files
+   rm         Remove files from the working tree
+
+examine the history and state
+   log        Show commit logs
+   status     Show the working tree status
+
+grow, mark and tweak your common history
+   branch     List, create, or delete branches
+   commit     Record changes to the repository
+   merge      Join two or more development histories
+   tag        Create, list, delete or verify a tag
+
+collaborate
+   fetch      Download objects and refs from another repository
+   pull       Fetch from and integrate with another repository
+   push       Update remote refs along with associated objects`,
+
+	'git --version': () => `git version 2.40.1`,
+	'git -v': () => `git version 2.40.1`,
+
+	'git status': () => `On branch main
+Your branch is up to date with 'origin/main'.
+
+nothing to commit, working tree clean`,
+
+	'git log': () => `commit 7f8a9b2c1d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a (HEAD -> main)
+Author: Zonian <zonian@spanix.team>
+Date:   Sun Jan 18 13:37:00 2026 +0000
+
+    Update portfolio with new projects`,
+
+	'git log --oneline': () => `7f8a9b2 (HEAD -> main) Update portfolio
+1a2b3c4 Add terminal
+2b3c4d5 Implement carousel`,
+
+	'git branch': () => `* main`,
+
+	'git pull': () => `Already up to date.`,
+
+	'git push': () => `Everything up-to-date`,
+
+	'git clone': () => `fatal: You must specify a repository to clone.`,
+
+	// NPM
+	npm: () => `npm <command>
+
+Usage:
+
+npm install        install all the dependencies in your project
+npm install <foo>  add the <foo> dependency to your project
+npm test           run this project's tests
+npm run <foo>      run the script named <foo>
+npm <command> -h   quick help on <command>
+npm -l             display usage info for all commands
+npm help <term>    search for help on <term>
+npm help npm       more involved overview
+
+All commands:
+
+    access, adduser, audit, bugs, cache, ci, completion,
+    config, dedupe, deprecate, diff, dist-tag, docs, doctor,
+    edit, exec, explain, explore, find-dupes, fund, get, help,
+    init, install, link, logout, ls, outdated, owner, pack,
+    ping, pkg, prefix, profile, prune, publish, rebuild, repo,
+    restart, root, run-script, search, set, shrinkwrap, star,
+    stars, start, stop, team, test, token, uninstall, unpublish,
+    unstar, update, version, view, whoami
+
+Specify configs in the ini-formatted file:
+    /home/zonian/.npmrc
+or on the command line via: npm <command> --key=value`,
+
+	'npm -v': () => `10.2.4`,
+	'npm --version': () => `10.2.4`,
+	'npm install': () => `npm WARN deprecated: This is a simulated terminal`,
+	'npm start': () => `npm ERR! Missing script: "start"`,
+	'npm test': () => `npm ERR! Missing script: "test"`,
+
+	// PNPM
+	pnpm: () => `Usage: pnpm [options] <command>
+
+Commands:
+  add                  Add new dependencies
+  install              Install all dependencies
+  update               Update dependencies
+  remove               Remove dependencies
+  run                  Run a script defined in the package.json
+  test                 Run tests
+  start                Start the application
+
+Options:
+  -v, --version        Show version number
+  -h, --help           Show help`,
+
+	'pnpm -v': () => `8.15.0`,
+	'pnpm --version': () => `8.15.0`,
+
+	// Node
+	node: () => `Welcome to Node.js v20.11.0.
+Type ".help" for more information.`,
+
+	'node -v': () => `v20.11.0`,
+	'node --version': () => `v20.11.0`,
+
+	// Python
+	python: () => `Python 3.11.7 (main, Jan 18 2026, 13:37:00)
+Type "help", "copyright", "credits" or "license" for more information.
+>>>`,
+
+	python3: () => `Python 3.11.7 (main, Jan 18 2026, 13:37:00)
+Type "help", "copyright", "credits" or "license" for more information.
+>>>`,
+
+	'python --version': () => `Python 3.11.7`,
+	'python3 --version': () => `Python 3.11.7`,
+
+	pip: () => `Usage:   
+  pip <command> [options]
+
+Commands:
+  install                     Install packages.
+  download                    Download packages.
+  uninstall                   Uninstall packages.
+  freeze                      Output installed packages in requirements format.
+  list                        List installed packages.
+  show                        Show information about installed packages.
+  search                      Search PyPI for packages.`,
+
+	'pip --version': () => `pip 23.3.2 from /usr/lib/python3.11/site-packages/pip (python 3.11)`,
+
+	// Go
+	go: () => `Go is a tool for managing Go source code.
+
+Usage:
+
+	go <command> [arguments]
+
+The commands are:
+
+	bug         start a bug report
+	build       compile packages and dependencies
+	clean       remove object files and cached files
+	doc         show documentation for package or symbol
+	env         print Go environment information
+	fix         update packages to use new APIs
+	fmt         gofmt (reformat) package sources
+	generate    generate Go files by processing source
+	get         add dependencies to current module and install them
+	install     compile and install packages and dependencies
+	list        list packages or modules
+	mod         module maintenance
+	run         compile and run Go program
+	test        test packages
+	tool        run specified go tool
+	version     print Go version
+	vet         report likely mistakes in packages`,
+
+	'go version': () => `go version go1.21.5 linux/amd64`,
+
+	// Rust
+	rust: () => `Rust is installed!
+
+Try: rustc --version`,
+
+	rustc: () => `Usage: rustc [OPTIONS] INPUT
+
+Options:
+    -h, --help          Display this message
+    --version           Print version info and exit`,
+
+	'rustc --version': () => `rustc 1.75.0 (82e1608df 2023-12-21)`,
+
+	cargo: () => `Rust's package manager
+
+USAGE:
+    cargo [OPTIONS] [SUBCOMMAND]
+
+OPTIONS:
+    -V, --version           Print version info and exit
+    -h, --help              Print help information
+
+Some common cargo commands are:
+    build       Compile the current package
+    check       Analyze the current package and report errors
+    clean       Remove the target directory
+    doc         Build this package's and its dependencies' documentation
+    new         Create a new cargo package
+    init        Create a new cargo package in an existing directory
+    run         Run a binary or example of the local package
+    test        Run the tests
+    bench       Run the benchmarks
+    update      Update dependencies listed in Cargo.lock
+    search      Search registry for crates
+    publish     Package and upload this package to the registry`,
+
+	'cargo --version': () => `cargo 1.75.0 (1d8b05cdd 2023-11-20)`,
+
+	// Docker
+	docker: () => `Usage:  docker [OPTIONS] COMMAND
+
+A self-sufficient runtime for containers
+
+Common Commands:
+  run         Create and run a new container from an image
+  exec        Execute a command in a running container
+  ps          List containers
+  build       Build an image from a Dockerfile
+  pull        Download an image from a registry
+  push        Upload an image to a registry
+  images      List images
+  login       Log in to a registry
+  logout      Log out from a registry
+  search      Search Docker Hub for images
+  version     Show the Docker version information
+  info        Display system-wide information`,
+
+	'docker --version': () => `Docker version 24.0.7, build afdd53b`,
+	'docker -v': () => `Docker version 24.0.7, build afdd53b`,
+
+	'docker ps': () => `CONTAINER ID   IMAGE          COMMAND                  STATUS         PORTS
+a1b2c3d4e5f6   nginx:latest   "/docker-entrypoint.…"   Up 42 days     0.0.0.0:80->80/tcp
+7g8h9i0j1k2l   node:20        "docker-entrypoint.s…"   Up 42 days     0.0.0.0:3000->3000/tcp`,
+
+	'docker images': () => `REPOSITORY   TAG       IMAGE ID       CREATED        SIZE
+nginx        latest    a1b2c3d4e5f6   2 weeks ago    142MB
+node         20        7g8h9i0j1k2l   3 weeks ago    1.09GB
+postgres     15        m3n4o5p6q7r8   4 weeks ago    379MB`,
+
+	// Kubectl
+	kubectl: () => `kubectl controls the Kubernetes cluster manager.
+
+ Find more information at: https://kubernetes.io/docs/reference/kubectl/
+
+Basic Commands (Beginner):
+  create          Create a resource from a file or from stdin
+  expose          Take a replication controller, service, deployment or pod
+  run             Run a particular image on the cluster
+  set             Set specific features on objects
+
+Basic Commands (Intermediate):
+  explain         Get documentation for a resource
+  get             Display one or many resources
+  edit            Edit a resource on the server
+  delete          Delete resources by file names, stdin, resources and names`,
+
+	'kubectl version': () => `Client Version: v1.28.4
+Server Version: v1.28.4`,
+
+	'kubectl get pods': () => `NAME                          READY   STATUS    RESTARTS   AGE
+portfolio-deploy-1337-abc     1/1     Running   0          42d
+api-server-2048-def           1/1     Running   0          42d`,
 
 	uname: () => `Linux`,
 	'uname -a': () => `Linux SpanixTeam 6.6.9-zonian #1 SMP PREEMPT_DYNAMIC x86_64 GNU/Linux`,
@@ -315,115 +1741,11 @@ Swap:       4194304           0     4194304`,
 Mem:           16G         6.0G        8.0G          0B        2.0G         10G
 Swap:         4.0G          0B        4.0G`,
 
-	history: () => `    1  cd projects
-    2  vim index.html
-    3  git status
-    4  git commit -m "Update portfolio"
-    5  git push origin main
-    6  sudo systemctl restart nginx
-    7  docker ps
-    8  htop
-    9  neofetch
-   10  history`,
-
-	clear: () => {
-		hideTerminalOutput();
-		return '';
-	},
-
-	pwd: () => `/home/zonian`,
-
-	'cd projects': () => {
-		document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' });
-		return '';
-	},
-
-	'cd socials': () => {
-		document.getElementById('socials')?.scrollIntoView({ behavior: 'smooth' });
-		return '';
-	},
-
-	'cd ~': () => {
-		document.getElementById('profile')?.scrollIntoView({ behavior: 'smooth' });
-		return '';
-	},
-
-	'cd ..': () => `/home`,
-	'cd /': () => `/`,
-	'cd .ssh': () => `/home/zonian/.ssh`,
-
-	sudo: () => `[sudo] password for zonian: 
-zonian is not in the sudoers file. This incident will be reported.`,
-
-	'sudo !!': () => `[sudo] password for zonian: 
-Sorry, try again.
-[sudo] password for zonian: 
-sudo: 3 incorrect password attempts`,
-
-	'sudo rm -rf /': () => `We trust you have received the usual lecture from the local System
-Administrator. It usually boils down to these three things:
-
-    #1) Respect the privacy of others.
-    #2) Think before you type.
-    #3) With great power comes great responsibility.
-
-[sudo] password for zonian: 
-Sorry, user zonian is not allowed to execute '/bin/rm -rf /' as root.`,
-
-	'sudo su': () => `[sudo] password for zonian: 
-zonian is not in the sudoers file. This incident will be reported.`,
-
-	'rm -rf /': () => `rm: it is dangerous to operate recursively on '/'
-rm: use --no-preserve-root to override this failsafe`,
-
-	'rm -rf *': () => `rm: cannot remove: Permission denied`,
-
-	exit: () => `logout
-
-Connection to SpanixTeam closed.`,
-
-	neofetch: () => `                   -\`                zonian@SpanixTeam
-                  .o+\`               --------------------
-                 \`ooo/               OS: Spanix Linux x86_64
-                \`+oooo:              Kernel: 6.6.9-zonian
-               \`+oooooo:             Uptime: 42 days, 13 hours
-               -+oooooo+:            Shell: bash 5.2.21
-             \`/:-:++oooo+:           Terminal: WebTTY
-            \`/++++/+++++++:          CPU: Coffee Lake (8) @ 4.2GHz
-           \`/++++++++++++++:         Memory: 6144MiB / 16384MiB`,
-
 	date: () => new Date().toString(),
 	uptime: () => `13:37:00 up 42 days, 13:37, 1 user, load average: 1.33, 7.00, 4.20`,
 
-	'man sudo': () => `SUDO(8)                   System Manager's Manual                  SUDO(8)
-
-NAME
-     sudo, sudoedit — execute a command as another user
-
-DESCRIPTION
-     sudo allows a permitted user to execute a command as the superuser
-     or another user, as specified by the security policy.`,
-
-	'man ls': () => `LS(1)                       User Commands                      LS(1)
-
-NAME
-       ls - list directory contents
-
-DESCRIPTION
-       List  information  about  the FILEs (the current directory by
-       default).`,
-
-	tree: () => `home/zonian
-├── .ssh
-│   ├── id_ed25519
-│   ├── id_ed25519.pub
-│   └── config
-├── projects
-│   ├── portfolio
-│   └── webapp
-├── socials
-├── README.md
-└── .bashrc`,
+	tree: () => `${currentDirectory}
+${DIRECTORIES[currentDirectory]?.map((item) => `├── ${item}`).join('\n') || '(empty)'}`,
 
 	fortune: () => {
 		const fortunes = [
@@ -458,47 +1780,15 @@ __/ =| o |=-~~\\  /~~\\  /~~\\  /~~\\ ____Y___________|
 
 You might have meant 'ls'...`,
 
-	'apt update': () => `Hit:1 http://archive.ubuntu.com/ubuntu jammy InRelease
-Get:2 http://archive.ubuntu.com/ubuntu jammy-updates InRelease [119 kB]
-Fetched 119 kB in 1s (119 kB/s)
-Reading package lists... Done`,
-
-	'apt upgrade': () => `Reading package lists... Done
-Building dependency tree... Done
-0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded.`,
-
-	'pacman -Syu': () => `:: Synchronizing package databases...
- core is up to date
- extra is up to date
-:: Starting full system upgrade...
- there is nothing to do`,
-
-	'nix-env -q': () => `nix-2.13.3
-git-2.40.1
-vim-9.0.1000
-htop-3.2.2`,
-
-	'dnf update': () => `Fedora 39 - x86_64                              42 MB/s
-Last metadata expiration check: 0:00:01 ago.
-Dependencies resolved.
-Nothing to do.
-Complete!`,
-
-	'systemctl status nginx': () => `● nginx.service - A high performance web server
-     Loaded: loaded (/lib/systemd/system/nginx.service; enabled)
-     Active: active (running) since Mon 2025-12-09 00:00:00 UTC; 42 days ago
-   Main PID: 1338 (nginx)
-      Tasks: 5
-     Memory: 12.4M`,
-
-	'journalctl -n 5': () => `-- Logs begin at Mon 2025-12-09 00:00:00 UTC --
-Jan 18 13:37:00 SpanixTeam systemd[1]: Started Session 1
-Jan 18 13:37:01 SpanixTeam kernel: All systems operational`,
-
-	'ip addr': () => `1: lo: <LOOPBACK,UP> mtu 65536
-    inet 127.0.0.1/8 scope host lo
-2: eth0: <BROADCAST,MULTICAST,UP> mtu 1500
-    inet 10.132.0.2/32 scope global eth0`,
+	neofetch: () => `                   -\`                zonian@SpanixTeam
+                  .o+\`               --------------------
+                 \`ooo/               OS: Spanix Linux x86_64
+                \`+oooo:              Kernel: 6.6.9-zonian
+               \`+oooooo:             Uptime: 42 days, 13 hours
+               -+oooooo+:            Shell: bash 5.2.21
+             \`/:-:++oooo+:           Terminal: WebTTY
+            \`/++++/+++++++:          CPU: Coffee Lake (8) @ 4.2GHz
+           \`/++++++++++++++:         Memory: 6144MiB / 16384MiB`,
 
 	ping: async (host) => {
 		if (!host) return 'ping: usage error: Destination address required';
@@ -519,31 +1809,6 @@ Jan 18 13:37:01 SpanixTeam kernel: All systems operational`,
 
 		return output;
 	},
-
-	ssh: () => `usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] destination [command]`,
-
-	'git status': () => `On branch main
-Your branch is up to date with 'origin/main'.
-
-nothing to commit, working tree clean`,
-
-	'git log': () => `commit 7f8a9b2c1d3e4f5a6b7c8d9e0f1a2b3c4d5e6f7a (HEAD -> main)
-Author: Zonian <zonian@spanix.team>
-Date:   Sun Jan 18 13:37:00 2026 +0000
-
-    Update portfolio with new projects`,
-
-	'git log --oneline': () => `7f8a9b2 (HEAD -> main) Update portfolio
-1a2b3c4 Add terminal
-2b3c4d5 Implement carousel`,
-
-	'docker ps': () => `CONTAINER ID   IMAGE          COMMAND                  STATUS         PORTS
-a1b2c3d4e5f6   nginx:latest   "/docker-entrypoint.…"   Up 42 days     0.0.0.0:80->80/tcp
-7g8h9i0j1k2l   node:20        "docker-entrypoint.s…"   Up 42 days     0.0.0.0:3000->3000/tcp`,
-
-	'kubectl get pods': () => `NAME                          READY   STATUS    RESTARTS   AGE
-portfolio-deploy-1337-abc     1/1     Running   0          42d
-api-server-2048-def           1/1     Running   0          42d`,
 
 	curl: async (url, ...flags) => {
 		if (!url) return "curl: try 'curl --help' for more information";
@@ -605,15 +1870,14 @@ Date: ${new Date().toUTCString()}`;
 		}
 	},
 
-	fetch: async (url, ...flags) => {
-		return COMMANDS.curl(url, ...flags);
-	},
-
 	echo: (args) => args || '',
 	'echo $PATH': () => `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
 	'echo $USER': () => `zonian`,
 	'echo $HOME': () => `/home/zonian`,
 
+	exit: () => `logout\n\nConnection to SpanixTeam closed.`,
+
+	// Easter eggs
 	easteregg: () => {
 		if (!konamiActivated) {
 			return `Access Denied.
@@ -637,8 +1901,6 @@ Hint: ↑ ↑ ↓ ↓ ← → ← → B A`;
   john               Password cracker
   hashcat            Hash cracker  
   aircrack-ng        WiFi cracking
-  sql                SQL injection info
-  xss                XSS attack info
   theansweris42      Ultimate answer
   hack               Hacking sequence
   coffee             Essential fuel
@@ -848,7 +2110,6 @@ Always use prepared statements!`;
 
 Always sanitize your inputs.`;
 	},
-
 	'\x68\x69\x64\x64\x65\x6e': () => `Congratulations! You found the hidden command!
 
 This is hex-encoded: \\x68\\x69\\x64\\x64\\x65\\x6e
@@ -917,12 +2178,30 @@ if (terminalInput) {
 	terminalInput.addEventListener('blur', adjustInputWidth);
 
 	terminalInput.addEventListener('keydown', (e) => {
-		if (e.key === 'Enter') {
+		if (e.key === 'ArrowUp') {
+			e.preventDefault();
+			if (historyIndex > 0) {
+				historyIndex--;
+				terminalInput.value = commandHistory[historyIndex] || '';
+				adjustInputWidth();
+			}
+		} else if (e.key === 'ArrowDown') {
+			e.preventDefault();
+			if (historyIndex < commandHistory.length) {
+				historyIndex++;
+				terminalInput.value = commandHistory[historyIndex] || '';
+				adjustInputWidth();
+			}
+		} else if (e.key === 'Enter') {
 			const input = terminalInput.value.trim();
 			terminalInput.value = '';
 			adjustInputWidth();
 
 			if (input) {
+				commandHistory.push(input);
+				historyIndex = commandHistory.length;
+				localStorage.setItem('terminal_history', JSON.stringify(commandHistory));
+
 				try {
 					if (window.umami && typeof window.umami.track === 'function') {
 						window.umami.track('terminal', { input });
@@ -957,9 +2236,11 @@ async function executeCommand(input) {
 
 	if (command === 'cat' || command === 'vim' || command === 'nano') {
 		output = COMMANDS[command](args[0]);
+	} else if (command === 'cd') {
+		output = COMMANDS.cd(args[0]);
 	} else if (command === 'ping') {
 		output = await COMMANDS.ping(args[0]);
-	} else if (command === 'curl' || command === 'wget' || command === 'fetch') {
+	} else if (command === 'curl' || command === 'wget') {
 		showTerminalOutput('Fetching...', 'warning');
 		output = await COMMANDS[command](args[0], ...args.slice(1));
 	} else if (command === 'echo') {

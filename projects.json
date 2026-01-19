@@ -1,6 +1,6 @@
 [
 	{
-		"image": "kappa.lol/HYpd5.png",
+		"image": "https://i.nuuls.com/iULpI.png",
 		"title": "Roles Lookup",
 		"description": "Explore the roles of a user globally or the roles assigned in a Twitch channel.",
 		"links": [
@@ -12,7 +12,7 @@
 		]
 	},
 	{
-		"image": "kappa.lol/OtWek.png",
+		"image": "https://i.nuuls.com/DXuzS.png",
 		"title": "Vanity Tester",
 		"description": "Try colors, paints and badges on your Twitch user.",
 		"links": [
@@ -29,7 +29,41 @@
 		]
 	},
 	{
-		"image": "kappa.lol/knzIY.png",
+		"image": "https://i.nuuls.com/So2mC.png",
+		"title": "Chat Vault",
+		"description": "Your unified hub for chat elements across streaming platforms.",
+		"links": [
+			{
+				"slug": "generic-website",
+				"name": "Website",
+				"url": "chatvau.lt"
+			},
+			{
+				"slug": "github",
+				"name": "GitHub",
+				"url": "github.com/ZonianMidian/chat-vault"
+			}
+		]
+	},
+	{
+		"image": "https://i.nuuls.com/sEb8m.png",
+		"title": "Best Logs",
+		"description": "API and website that provides the best logs of a user for a Twitch channel.",
+		"links": [
+			{
+				"slug": "generic-website",
+				"name": "Website",
+				"url": "logs.zonian.dev"
+			},
+			{
+				"slug": "github",
+				"name": "GitHub",
+				"url": "github.com/ZonianMidian/best-logs"
+			}
+		]
+	},
+	{
+		"image": "https://i.nuuls.com/COv3-.png",
 		"title": "Emote Stats",
 		"description": "View shareable emote usage from Twitch and its third-party emote providers.",
 		"links": [
@@ -46,19 +80,31 @@
 		]
 	},
 	{
-		"image": "kappa.lol/yOGqa.png",
-		"title": "Best Logs",
-		"description": "API and website that provides the best logs of a user for a Twitch channel.",
+		"image": "https://i.nuuls.com/khMkI.png",
+		"title": "Flagaroo",
+		"description": "Get it right and discover new flags!",
 		"links": [
 			{
 				"slug": "generic-website",
 				"name": "Website",
-				"url": "logs.zonian.dev"
+				"url": "flagaroo.quest"
 			},
 			{
 				"slug": "github",
 				"name": "GitHub",
-				"url": "github.com/ZonianMidian/best-logs"
+				"url": "github.com/ZonianMidian/flagaroo"
+			}
+		]
+	},
+	{
+		"image": "https://i.nuuls.com/bWrbv.png",
+		"title": "Spanixbot",
+		"description": "Bot en español.",
+		"links": [
+			{
+				"slug": "generic-website",
+				"name": "Website",
+				"url": "bot.spanix.team"
 			}
 		]
 	}

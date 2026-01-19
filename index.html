@@ -6,7 +6,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<script
 			defer
-			src="https://umami.supa.codes/script.js"
+			src="https://intel.supa.sh/script.js"
 			data-website-id="55cf978a-0b8e-48fa-9adf-e6b71bda8200"></script>
 		<link
 			rel="stylesheet"
@@ -14,7 +14,6 @@
 			media="screen"
 			href="https://cdn.statically.io/gh/sethcottle/littlelink/main/css/brands.css" />
 		<link rel="stylesheet" type="text/css" media="screen" href="./static/main.css" />
-		<!-- Meta Tags -->
 		<meta property="og:site_name" content="zonian.dev" />
 		<meta property="og:title" content="Zonian 💻" />
 		<meta property="og:url" content="https://zonian.dev" />
@@ -24,49 +23,63 @@
 	</head>
 
 	<body>
-		<!-- Navbar -->
 		<nav class="navbar">
 			<div class="command-line">
-				<span id="command-text">> </span><span id="cursor">|</span>
+				<span class="prompt">zonian@SpanixTeam</span>:<span class="path">~</span>$
+				<input
+					type="text"
+					id="terminal-input"
+					class="terminal-input"
+					autocomplete="off"
+					spellcheck="false"
+					aria-autocomplete="none"
+					placeholder="..." />
+				<span id="cursor">│</span>
 			</div>
-			<ul class="nav-links">
+			<div class="menu-icon" id="menu-toggle">
+				<span>☰</span>
+			</div>
+			<ul class="nav-links" id="nav-links">
 				<li><a href="#profile" data-umami-event="nav-profile">Profile</a></li>
 				<li><a href="#socials" data-umami-event="nav-socials">Socials</a></li>
 				<li><a href="#projects" data-umami-event="nav-projects">Projects</a></li>
 			</ul>
 		</nav>
 
-		<!-- Profile Section -->
+		<div id="terminal-output" class="terminal-output"></div>
+
 		<section id="profile">
 			<div class="background"></div>
-			<div id="now-playing" style="opacity: 0">
-				<embed
-					src="https://6klabs.com/widget/spotify/ab3bf51bcc046dc6911b6e337bc444025215c48efffbf051034d7f5270637bf8"
-					width="”650″"
-					height="”500″" />
-			</div>
-			<div class="profile-card">
-				<img src="./static/avatar.webp" alt="Profile Picture" class="profile-img" />
-				<p class="title">Zonian<span class="sm">.dev</span></p>
-				<p id="bio-text">Nos vemos en el futuro</p>
-				<p>( • ֊ • )╯</p>
+			<div class="profile-content">
+				<div class="profile-card">
+					<img src="./static/avatar.webp" alt="Profile Picture" class="profile-img" />
+					<p class="title">Zonian<span class="sm">.dev</span></p>
+					<p id="bio-text">Nos vemos en el futuro</p>
+					<p>( • ֊ • )╯</p>
+				</div>
+				<div id="now-playing">
+					<embed src="https://lastfm.br3xality.org/u=ZonianMidian?hide=true" />
+				</div>
 			</div>
 		</section>
 
-		<!-- Socials Section -->
 		<section id="socials">
 			<div class="background"></div>
 			<h1>Socials</h1>
 			<div class="social-buttons" id="socials-container"></div>
 		</section>
 
-		<!-- Projects Section -->
 		<section id="projects">
 			<div class="background"></div>
 			<h1>Projects</h1>
-			<div class="projects-container" id="projects-container"></div>
+			<div class="projects-wrapper">
+				<div class="portal portal-left"></div>
+				<div class="projects-carousel" id="projects-carousel"></div>
+				<div class="portal portal-right"></div>
+			</div>
 		</section>
 
+		<script src="./static/terminal.js"></script>
 		<script src="./static/main.js"></script>
 	</body>
 </html>

@@ -256,7 +256,7 @@ fetch('./socials.json')
 				button.rel = 'noopener noreferrer';
 				button.role = 'button';
 				button.dataset.umamiEvent = `social-${social.name.toLowerCase().replace(/\s+/g, '_')}`;
-				button.innerHTML = `<img src="https://cdn.statically.io/gh/sethcottle/littlelink/main/images/icons/${logo}.svg" alt="${name} Logo" loading="lazy" />${name}`;
+				button.innerHTML = `<img src="https://littlelink.io/images/icons/${logo}.svg" alt="${name} Logo" loading="lazy" />${name}`;
 
 				socialsContainer.appendChild(button);
 			});
@@ -282,7 +282,7 @@ fetch('./projects.json')
 									data-umami-event="project-${link.name.toLowerCase()}-${project.title.toLowerCase().replace(/\s+/g, '_')}" 
 									target="_blank" 
 									rel="noopener noreferrer">
-									<img src="https://cdn.statically.io/gh/sethcottle/littlelink/main/images/icons/${link.slug}.svg" 
+									<img src="https://littlelink.io/images/icons/${link.slug}.svg" 
 										alt="${link.name}" 
 										loading="lazy" /> 
 									${link.name}

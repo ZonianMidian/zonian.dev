@@ -1,22 +1,26 @@
-let konamiActivated = false;
-let konamiCode = [];
-const konamiSequence = [
-	'ArrowUp',
-	'ArrowUp',
-	'ArrowDown',
-	'ArrowDown',
-	'ArrowLeft',
-	'ArrowRight',
-	'ArrowLeft',
-	'ArrowRight',
-	'b',
-	'a'
-];
+/* global siteData, sections, currentSection */
 
-let commandHistory = JSON.parse(localStorage.getItem('terminal_history') || '[]');
-let historyIndex = commandHistory.length;
+const HOME = '/home/zonian';
+const HISTORY_LIMIT = 100;
 
-let currentDirectory = '/home/zonian';
+function loadStored(key, fallback) {
+	try {
+		return JSON.parse(localStorage.getItem(key)) ?? fallback;
+	} catch {
+		return fallback;
+	}
+}
+
+function store(key, value) {
+	try {
+		localStorage.setItem(key, JSON.stringify(value));
+	} catch {
+		// Private windows can block storage: the terminal works without it
+	}
+}
+
+let konamiActivated = loadStored('terminal_konami', false);
+let currentDirectory = HOME;
 
 const FILES = {
 	'README.md': `# Zonian Portfolio
@@ -30,7 +34,7 @@ No frameworks. No dependencies. Just code.
 - HTML5
 - CSS3
 - JavaScript (ES6+)
-- Pure vanilla, no jQuery, no React, no Vue
+- Pure vanilla
 
 ## Philosophy
 Keep it simple. Make it work. Ship it.`,
@@ -121,8 +125,8 @@ ID_LIKE=arch
 PRETTY_NAME="Spanix Linux 2026.01"
 ANSI_COLOR="38;2;93;0;112"
 HOME_URL="https://zonian.dev"
-SUPPORT_URL="https://zonian.dev/socials"
-BUG_REPORT_URL="https://zonian.dev/projects"
+SUPPORT_URL="https://zonian.dev/#socials"
+BUG_REPORT_URL="https://zonian.dev/#projects"
 LOGO=spanix`,
 
 	'/etc/hostname': 'SpanixTeam',
@@ -138,16 +142,95 @@ ff02::2		ip6-allrouters`,
 	'socials/links.json': '@ZonianMidian everywhere'
 };
 
-const DIRECTORIES = {
-	'/home/zonian': ['projects', 'socials', '.ssh'],
-	'/home/zonian/projects': ['portfolio', 'webapp'],
-	'/home/zonian/projects/portfolio': [],
-	'/home/zonian/projects/webapp': [],
-	'/home/zonian/socials': [],
-	'/home/zonian/.ssh': [],
-	'/home': ['zonian'],
-	'/': ['home', 'etc', 'usr', 'var', 'tmp']
-};
+// Virtual file system: absolute path -> content, or null for directories
+const FS = new Map([['/', null]]);
+
+for (const dir of ['/etc', '/home', HOME, '/tmp', '/usr', '/var']) FS.set(dir, null);
+
+for (const [name, content] of Object.entries(FILES)) {
+	const path = name.startsWith('/') ? name : `${HOME}/${name}`;
+	const parts = path.split('/').slice(1, -1);
+	parts.forEach((_, i) => FS.set(`/${parts.slice(0, i + 1).join('/')}`, null));
+	FS.set(path, content);
+}
+
+const isDirectory = (path) => FS.get(path) === null;
+
+function resolvePath(path = '~') {
+	const full = path.replace(/^~(?=\/|$)/, HOME);
+	const parts = [];
+	for (const part of (full.startsWith('/') ? full : `${currentDirectory}/${full}`).split('/')) {
+		if (part === '..') parts.pop();
+		else if (part && part !== '.') parts.push(part);
+	}
+	return `/${parts.join('/')}`;
+}
+
+function listDirectory(path) {
+	const prefix = path === '/' ? '/' : `${path}/`;
+	return [...FS.keys()]
+		.filter((key) => key !== '/' && key.startsWith(prefix))
+		.map((key) => key.slice(prefix.length))
+		.filter((name) => name && !name.includes('/'))
+		.sort((a, b) => a.replace('.', '').localeCompare(b.replace('.', '')))
+		.map((name) => ({ name, path: prefix + name, isDir: isDirectory(prefix + name) }));
+}
+
+function readFile(command, file) {
+	const path = resolvePath(file);
+	if (!FS.has(path)) return { error: `${command}: ${file}: No such file or directory` };
+	if (isDirectory(path)) return { error: `${command}: ${file}: Is a directory` };
+	if (FS.get(path) === 'Permission denied') {
+		return { error: `${command}: ${file}: Permission denied` };
+	}
+	return { content: FS.get(path) };
+}
+
+// Everything here is a prop: nothing can be written
+function readOnly(command) {
+	return (...args) => {
+		const target = args.filter((arg) => !arg.startsWith('-')).pop();
+		return target
+			? `${command}: cannot touch '${target}': Read-only file system (nice try)`
+			: `${command}: missing operand\nTry '${command} --help' for more information.`;
+	};
+}
+
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+const firstArgument = (args) => args.find((arg) => !arg.startsWith('-'));
+
+const GIT_USAGE = `usage: git [--version] [--help] [-C <path>] [-c <name>=<value>]
+           [--exec-path[=<path>]] [--html-path] [--man-path] [--info-path]
+           [-p | --paginate | -P | --no-pager] [--no-replace-objects] [--bare]
+           [--git-dir=<path>] [--work-tree=<path>] [--namespace=<name>]
+           <command> [<args>]
+
+These are common Git commands used in various situations:
+
+start a working area
+   clone      Clone a repository
+   init       Create an empty Git repository
+
+work on the current change
+   add        Add file contents to the index
+   mv         Move or rename a file
+   restore    Restore working tree files
+   rm         Remove files from the working tree
+
+examine the history and state
+   log        Show commit logs
+   status     Show the working tree status
+
+grow, mark and tweak your common history
+   branch     List, create, or delete branches
+   commit     Record changes to the repository
+   merge      Join two or more development histories
+   tag        Create, list, delete or verify a tag
+
+collaborate
+   fetch      Download objects and refs from another repository
+   pull       Fetch from and integrate with another repository
+   push       Update remote refs along with associated objects`;
 
 const COMMANDS = {
 	// Help
@@ -160,7 +243,17 @@ const COMMANDS = {
   whoami         Print current user
   clear/cls      Clear terminal
   history        Show command history
-  
+
+This Site:
+  np             What Zonian is listening to or playing
+  projects       List the projects
+  socials        List the social networks
+  open           Open a project or social
+
+Fun:
+  cowsay, fortune, frog, futuro, 8ball, flip, matrix, sl
+  Pipes work too: fortune | cowsay | lolcat
+
 Development Tools:
   git            Version control
   npm/pnpm       Node package managers
@@ -201,8 +294,56 @@ File Operations:
   mv             Move files
   chmod          Change permissions
   chown          Change owner
-  
+
+Tab completes, ↑ ↓ browse the history, Esc closes.
+
 ${konamiActivated ? "Type 'easteregg' for hidden commands" : 'There might be more... try the Konami Code'}`,
+
+	// This site
+	projects: () => {
+		document.getElementById('projects').scrollIntoView();
+		return `${siteData.projects
+			.map(({ title, description }) => `${title.padEnd(15)} ${description}`)
+			.join('\n')}
+
+Type 'open <name>' to visit one.`;
+	},
+
+	socials: () => {
+		document.getElementById('socials').scrollIntoView();
+		return `${siteData.socials.map(({ name, url }) => `${name.padEnd(16)} ${url}`).join('\n')}
+
+Type 'open <name>' to visit one.`;
+	},
+
+	open: (...args) => {
+		const normalize = (text) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+		const name = normalize(args.join(''));
+		if (!name)
+			return `usage: open <project or social>, like 'open ${siteData.projects[0]?.title ?? 'github'}'`;
+
+		const places = [
+			...siteData.projects.map(({ title, links }) => [title, links[0].url]),
+			...siteData.socials.map((social) => [social.name, social.url])
+		];
+		const place =
+			places.find(([title]) => normalize(title) === name) ??
+			places.find(([title]) => normalize(title).startsWith(name));
+		if (!place) return `open: ${args.join(' ')}: not found. Try 'projects' or 'socials'`;
+
+		window.open(`https://${place[1]}`, '_blank', 'noopener');
+		return `Opening ${place[0]}...`;
+	},
+	'xdg-open': (...args) => COMMANDS.open(...args),
+
+	np: () => {
+		const slides = window.getPresence?.();
+		if (!slides) return 'No signal from Discord right now.';
+		return slides
+			.map(({ label, title, text }) => `${label}\n  ${title}${text ? `\n  ${text}` : ''}`)
+			.join('\n\n');
+	},
+	nowplaying: () => COMMANDS.np(),
 
 	// APT (Debian/Ubuntu)
 	apt: () => `apt 2.4.11 (amd64)
@@ -1096,8 +1237,27 @@ Zone Options
 	'firewall-cmd --list-ports': () => `80/tcp 443/tcp 22/tcp`,
 
 	// File operations
-	rm: () => `rm: missing operand
-Try 'rm --help' for more information.`,
+	rm: (...args) => {
+		const targets = args.filter((arg) => !arg.startsWith('-'));
+		const recursive = args.some((arg) => /^-\w*r/i.test(arg) || arg === '--recursive');
+		if (!targets.length) return `rm: missing operand\nTry 'rm --help' for more information.`;
+		if (!recursive || !targets.some((target) => /^(\/\*?|~\/?|\*)$/.test(target))) {
+			return readOnly('rm')(...args);
+		}
+
+		playEffect(document.body, 'meltdown', 4500);
+		return `removed '/bin'
+removed '/etc'
+removed '/home/zonian/projects'
+removed '/home/zonian/socials'
+removed '/usr/lib/gravity.so'
+Segmentation fault (core dumped)
+
+...
+
+Restoring from backup... done.
+Yes, we have backups. Do you?`;
+	},
 
 	'rm --help': () => `Usage: rm [OPTION]... [FILE]...
 Remove (unlink) the FILE(s).
@@ -1114,12 +1274,8 @@ Remove (unlink) the FILE(s).
 By default, rm does not remove directories.  Use the --recursive (-r or -R)
 option to remove each listed directory, too, along with all of its contents.`,
 
-	'rm -rf': () => `rm: missing operand
-Try 'rm --help' for more information.`,
-
 	// cp
-	cp: () => `cp: missing file operand
-Try 'cp --help' for more information.`,
+	cp: readOnly('cp'),
 
 	'cp --help': () => `Usage: cp [OPTION]... SOURCE DEST
   or:  cp [OPTION]... SOURCE... DIRECTORY
@@ -1134,8 +1290,7 @@ Copy SOURCE to DEST, or multiple SOURCE(s) to DIRECTORY.
   -v, --verbose                explain what is being done`,
 
 	// mv
-	mv: () => `mv: missing file operand
-Try 'mv --help' for more information.`,
+	mv: readOnly('mv'),
 
 	'mv --help': () => `Usage: mv [OPTION]... SOURCE DEST
   or:  mv [OPTION]... SOURCE... DIRECTORY
@@ -1148,8 +1303,7 @@ Rename SOURCE to DEST, or move SOURCE(s) to DIRECTORY.
   -v, --verbose                explain what is being done`,
 
 	// chmod
-	chmod: () => `chmod: missing operand
-Try 'chmod --help' for more information.`,
+	chmod: readOnly('chmod'),
 
 	'chmod --help': () => `Usage: chmod [OPTION]... MODE[,MODE]... FILE...
   or:  chmod [OPTION]... OCTAL-MODE FILE...
@@ -1165,8 +1319,7 @@ Change the mode of each FILE to MODE.
 Each MODE is of the form '[ugoa]*([-+=]([rwxXst]*|[ugo]))+|[-+=][0-7]+'`,
 
 	// chown
-	chown: () => `chown: missing operand
-Try 'chown --help' for more information.`,
+	chown: readOnly('chown'),
 
 	'chown --help': () => `Usage: chown [OPTION]... [OWNER][:[GROUP]] FILE...
   or:  chown [OPTION]... --reference=RFILE FILE...
@@ -1178,17 +1331,14 @@ Change the owner and/or group of each FILE to OWNER and/or GROUP.
   -R, --recursive        operate on files and directories recursively
       --help     display this help and exit`,
 
+	mkdir: readOnly('mkdir'),
+	touch: readOnly('touch'),
+
 	// System
 	whoami: () => 'zonian',
 
-	clear: () => {
-		hideTerminalOutput();
-		return '';
-	},
-	cls: () => {
-		hideTerminalOutput();
-		return '';
-	},
+	clear: () => '',
+	cls: () => '',
 
 	dmesg: () => `[    0.000000] Linux version 6.6.9-zonian (zonian@SpanixTeam)
 [    0.000000] Command line: BOOT_IMAGE=/vmlinuz root=UUID=...
@@ -1271,101 +1421,67 @@ Summarize disk usage of the set of FILEs, recursively for directories.
 
 	'du -sh': () => `137K	.`,
 	// File listings
-	ls: () => {
-		const items = DIRECTORIES[currentDirectory] || [];
-		if (items.length === 0) return '';
+	ls: (...args) => {
+		const flags = args.filter((arg) => arg.startsWith('-')).join('');
+		const target = firstArgument(args);
+		const path = resolvePath(target ?? '.');
 
-		const files = Object.keys(FILES)
-			.filter((f) => {
-				const parts = f.split('/');
-				const dir = parts.slice(0, -1).join('/') || '/home/zonian';
-				return dir === currentDirectory.replace(/^\/home\/zonian\/?/, '/home/zonian');
-			})
-			.map((f) => f.split('/').pop());
+		if (!FS.has(path)) return `ls: cannot access '${target}': No such file or directory`;
+		if (!isDirectory(path)) return target;
 
-		const allItems = [...new Set([...items, ...files])];
-		return allItems
-			.map((item) => {
-				const isDir = items.includes(item);
-				return isDir
-					? `drwxr-xr-x  2 zonian spanixteam  4096 Jan 18 2026 ${item}`
-					: `-rw-r--r--  1 zonian spanixteam  ${Math.floor(Math.random() * 9999)} Jan 18 2026 ${item}`;
-			})
-			.join('\n');
+		const items = listDirectory(path).filter(
+			({ name }) => /a/i.test(flags) || !name.startsWith('.')
+		);
+		if (!flags.includes('l')) {
+			return items.map(({ name, isDir }) => name + (isDir ? '/' : '')).join('  ');
+		}
+
+		const lines = items.map(({ name, path: itemPath, isDir }) => {
+			const size = isDir ? 4096 : new Blob([FS.get(itemPath)]).size;
+			const mode = isDir ? 'drwxr-xr-x  2' : '-rw-r--r--  1';
+			return `${mode} zonian spanixteam ${String(size).padStart(5)} Jan 18 2026 ${name}`;
+		});
+		return [`total ${items.length * 4}`, ...lines].join('\n');
 	},
+	ll: (...args) => COMMANDS.ls('-al', ...args),
+	la: (...args) => COMMANDS.ls('-A', ...args),
 
-	'ls -l': () => {
-		return COMMANDS.ls();
-	},
-
-	'ls -la': () => `total 64
-drwxr-xr-x  8 zonian spanixteam  4096 Jan 18 2026 .
-drwxr-xr-x 12 root   root        4096 Jan 18 2026 ..
--rw-------  1 zonian spanixteam  3251 Jan 18 2026 .bash_history
--rw-r--r--  1 zonian spanixteam   220 Jan 18 2026 .bash_logout
--rw-r--r--  1 zonian spanixteam  3526 Jan 18 2026 .bashrc
-drwx------  2 zonian spanixteam  4096 Jan 18 2026 .cache
--rw-r--r--  1 zonian spanixteam   807 Jan 18 2026 .profile
--rw-r--r--  1 zonian spanixteam   420 Jan 18 2026 .secrets
-drwx------  2 zonian spanixteam  4096 Jan 18 2026 .ssh
--rw-r--r--  1 zonian spanixteam  2048 Jan 18 2026 konami.txt
--rw-r--r--  1 zonian spanixteam   666 Jan 18 2026 .plan
-drwxr-xr-x  5 zonian spanixteam  4096 Jan 18 2026 projects
-drwxr-xr-x  3 zonian spanixteam  4096 Jan 18 2026 socials`,
-
-	'ls -lh': () => `total 64K
-drwxr-xr-x  5 zonian spanixteam  4.0K Jan 18 2026 projects
-drwxr-xr-x  3 zonian spanixteam  4.0K Jan 18 2026 socials
-drwx------  2 zonian spanixteam  4.0K Jan 18 2026 .ssh
--rw-r--r--  1 zonian spanixteam  1.3K Jan 18 2026 README.md
--rw-r--r--  1 zonian spanixteam   420 Jan 18 2026 .secrets
--rw-r--r--  1 zonian spanixteam  3.4K Jan 18 2026 .bashrc`,
 	// File viewers/editors
 	cat: (file) => {
-		if (!file) return "cat: missing operand\nTry 'cat --help' for more information.";
-
-		let filePath = file.startsWith('/')
-			? file
-			: `${currentDirectory}/${file}`.replace('/home/zonian/', '');
-		const content = FILES[filePath] || FILES[file];
-
-		if (content === 'Permission denied') return `cat: ${file}: Permission denied`;
-		return content || `cat: ${file}: No such file or directory`;
+		if (!file) return 'Meow. (cat: missing operand)';
+		const { error, content } = readFile('cat', file);
+		return error ?? content;
 	},
 
 	vim: (file) => {
-		if (!file) file = '[No Name]';
-		let filePath = file.startsWith('/')
-			? file
-			: `${currentDirectory}/${file}`.replace('/home/zonian/', '');
-		const content = FILES[filePath] || FILES[file] || '';
-		if (content === 'Permission denied') return `vim: ${file}: Permission denied`;
+		const { error, content = '' } = file ? readFile('vim', file) : {};
+		if (error && !error.endsWith('No such file or directory')) return error;
 
 		const lines = content.split('\n');
-		const lineCount = lines.length;
 		const display = lines.map((line, i) => `${String(i + 1).padStart(4)} ${line}`).join('\n');
 
-		return `~
+		return `${display}
+~
+~
 ~                              VIM - Vi IMproved
 ~                               version 9.0
 ~
-${display}
-~
-~
-~
-                                           ${lineCount},1          All
-:q to exit (not really, this is view mode)`;
+"${file ?? '[No Name]'}" [readonly] ${lines.length}L
+Now try to get out. We believe in you.`;
 	},
+	vi: (file) => COMMANDS.vim(file),
+	':q': () => `E37: No write since last change (add ! to override)`,
+	':q!': () => `You escaped vim. Fewer people have done it than walked on the Moon.`,
+	':wq': () => `E45: 'readonly' option is set (add ! to override)`,
+	':x': () => COMMANDS[':wq'](),
+	':wq!': () => COMMANDS[':q!'](),
+	emacs: () => `A great operating system, lacking only a decent editor.`,
 
 	nano: (file) => {
-		if (!file) file = 'New Buffer';
-		let filePath = file.startsWith('/')
-			? file
-			: `${currentDirectory}/${file}`.replace('/home/zonian/', '');
-		const content = FILES[filePath] || FILES[file] || '';
-		if (content === 'Permission denied') return `nano: ${file}: Permission denied`;
+		const { error, content = '' } = file ? readFile('nano', file) : {};
+		if (error && !error.endsWith('No such file or directory')) return error;
 
-		return `  GNU nano 7.2                    ${file}                    
+		return `  GNU nano 7.2                    ${file ?? 'New Buffer'}
 
 ${content}
 
@@ -1373,81 +1489,38 @@ ${content}
 ^G Help      ^O Write Out ^W Where Is  ^K Cut
 ^X Exit      ^R Read File ^\\ Replace   ^U Paste`;
 	},
+
 	// Navigation
-	cd: (dir) => {
-		if (!dir || dir === '~') {
-			currentDirectory = '/home/zonian';
-			return '';
-		}
+	cd: (dir = '~') => {
+		const path = resolvePath(dir);
+		if (!FS.has(path)) return `cd: ${dir}: No such file or directory`;
+		if (!isDirectory(path)) return `cd: ${dir}: Not a directory`;
 
-		if (dir === '..') {
-			const parts = currentDirectory.split('/').filter(Boolean);
-			parts.pop();
-			currentDirectory = '/' + parts.join('/') || '/';
-			return '';
-		}
+		currentDirectory = path;
+		promptPath.textContent = path.startsWith(HOME) ? path.replace(HOME, '~') : path;
 
-		if (dir === '/') {
-			currentDirectory = '/';
-			return '';
-		}
-
-		if (dir === 'projects' || dir === 'socials' || dir === '.ssh') {
-			const newPath = `${currentDirectory}/${dir}`.replace('//', '/');
-			if (DIRECTORIES[newPath]) {
-				currentDirectory = newPath;
-
-				if (dir === 'projects')
-					document.getElementById('projects')?.scrollIntoView({ behavior: 'smooth' });
-				if (dir === 'socials')
-					document.getElementById('socials')?.scrollIntoView({ behavior: 'smooth' });
-
-				return '';
-			}
-		}
-
-		return `cd: ${dir}: No such file or directory`;
+		const section = path.match(/^\/home\/zonian\/(projects|socials)$/)?.[1];
+		if (section) document.getElementById(section).scrollIntoView();
+		return '';
 	},
 
-	history: () => {
+	history: (flag) => {
+		if (flag === '-c') {
+			commandHistory = [];
+			historyIndex = 0;
+			store('terminal_history', commandHistory);
+			return 'History cleared. We never saw anything.';
+		}
 		return commandHistory.map((cmd, i) => `${String(i + 1).padStart(5)}  ${cmd}`).join('\n');
 	},
 
 	pwd: () => currentDirectory,
 
 	// Git
-	git: () => `usage: git [--version] [--help] [-C <path>] [-c <name>=<value>]
-           [--exec-path[=<path>]] [--html-path] [--man-path] [--info-path]
-           [-p | --paginate | -P | --no-pager] [--no-replace-objects] [--bare]
-           [--git-dir=<path>] [--work-tree=<path>] [--namespace=<name>]
-           <command> [<args>]
-
-These are common Git commands used in various situations:
-
-start a working area
-   clone      Clone a repository
-   init       Create an empty Git repository
-
-work on the current change
-   add        Add file contents to the index
-   mv         Move or rename a file
-   restore    Restore working tree files
-   rm         Remove files from the working tree
-
-examine the history and state
-   log        Show commit logs
-   status     Show the working tree status
-
-grow, mark and tweak your common history
-   branch     List, create, or delete branches
-   commit     Record changes to the repository
-   merge      Join two or more development histories
-   tag        Create, list, delete or verify a tag
-
-collaborate
-   fetch      Download objects and refs from another repository
-   pull       Fetch from and integrate with another repository
-   push       Update remote refs along with associated objects`,
+	git: (subcommand) =>
+		subcommand && !subcommand.startsWith('-')
+			? `git: '${subcommand}' is not a git command. See 'git --help'.`
+			: GIT_USAGE,
 
 	'git --version': () => `git version 2.40.1`,
 	'git -v': () => `git version 2.40.1`,
@@ -1473,7 +1546,25 @@ Date:   Sun Jan 18 13:37:00 2026 +0000
 
 	'git push': () => `Everything up-to-date`,
 
-	'git clone': () => `fatal: You must specify a repository to clone.`,
+	'git push --force': () => `Your teammates have been notified. Run.`,
+
+	'git blame': () => `100% (You, just now) It was like that when I got here`,
+
+	'git commit': () => `[main ${Math.random().toString(16).slice(2, 9)}] ${pick([
+		'fix',
+		'fix the fix',
+		'it works now, do not ask',
+		'final version (2)',
+		'remove console.log',
+		'asdfgh'
+	])}
+ 1 file changed, 1 insertion(+), 1337 deletions(-)`,
+
+	'git clone': (repository) =>
+		repository
+			? `Cloning into '${repository.split('/').pop().replace('.git', '')}'...
+fatal: the frog is using all the bandwidth`
+			: `fatal: You must specify a repository to clone.`,
 
 	// NPM
 	npm: () => `npm <command>
@@ -1744,28 +1835,167 @@ Swap:         4.0G          0B        4.0G`,
 	date: () => new Date().toString(),
 	uptime: () => `13:37:00 up 42 days, 13:37, 1 user, load average: 1.33, 7.00, 4.20`,
 
-	tree: () => `${currentDirectory}
-${DIRECTORIES[currentDirectory]?.map((item) => `├── ${item}`).join('\n') || '(empty)'}`,
+	tree: (dir = '.') => {
+		const root = resolvePath(dir);
+		if (!isDirectory(root)) return `${dir} [error opening dir]`;
 
-	fortune: () => {
-		const fortunes = [
+		const branch = (path, indent) =>
+			listDirectory(path)
+				.filter(({ name }) => !name.startsWith('.'))
+				.flatMap((item, i, items) => {
+					const last = i === items.length - 1;
+					const line = `${indent}${last ? '└──' : '├──'} ${item.name}`;
+					return item.isDir
+						? [line, ...branch(item.path, `${indent}${last ? '    ' : '│   '}`)]
+						: [line];
+				});
+		return [dir, ...branch(root, '')].join('\n');
+	},
+
+	// Fun
+	fortune: () =>
+		pick([
 			'The code works. Do not touch it.',
 			'It works on my machine.',
 			'There are two hard things in Computer Science: cache invalidation, naming things, and off-by-one errors.',
 			'Debugging is twice as hard as writing the code in the first place.',
-			'Code never lies, comments sometimes do.'
-		];
-		return fortunes[Math.floor(Math.random() * fortunes.length)];
-	},
+			'Code never lies, comments sometimes do.',
+			'You will find a missing semicolon. It will not be the bug.',
+			'A TODO from 2019 is thinking about you.',
+			'Your next deploy will be on a Friday.',
+			'There is no cloud. It is just a computer nobody restarted.',
+			'Nos vemos en el futuro ( • ֊ • )╯'
+		]),
 
-	cowsay: () => ` _____________________
-< Have you mooed today? >
- ---------------------
+	cowsay: (...args) => {
+		const words = (args.join(' ') || 'Have you mooed today?').split(/\s+/);
+		const lines = [''];
+		for (const word of words) {
+			const line = lines.at(-1);
+			if (line && line.length + word.length >= 40) lines.push(word);
+			else lines[lines.length - 1] = line ? `${line} ${word}` : word;
+		}
+
+		const width = Math.max(...lines.map((line) => line.length));
+		const bubble = lines.map((line, i) => {
+			let [left, right] = ['|', '|'];
+			if (lines.length === 1) [left, right] = ['<', '>'];
+			else if (i === 0) [left, right] = ['/', '\\'];
+			else if (i === lines.length - 1) [left, right] = ['\\', '/'];
+			return `${left} ${line.padEnd(width)} ${right}`;
+		});
+
+		return ` ${'_'.repeat(width + 2)}
+${bubble.join('\n')}
+ ${'-'.repeat(width + 2)}
         \\   ^__^
          \\  (oo)\\_______
             (__)\\       )\\/\\
                 ||----w |
-                ||     ||`,
+                ||     ||`;
+	},
+
+	lolcat: (...args) => args.join(' ') || `usage: <command> | lolcat, like 'neofetch | lolcat'`,
+
+	frog: () => `      _______
+     |       |
+     |_______|
+   __|_______|__
+     (O)---(O)
+    /         \\
+   (  \\_____/  )
+    \\___>o<___/
+
+A gentleman and a scholar. Ribbit.`,
+	rana: () => COMMANDS.frog(),
+	ribbit: () => COMMANDS.frog(),
+
+	futuro: () => {
+		const format = (date) =>
+			date
+				.toLocaleString('en-US', {
+					month: 'short',
+					day: '2-digit',
+					year: 'numeric',
+					hour: '2-digit',
+					minute: '2-digit'
+				})
+				.toUpperCase();
+		const destination = new Date();
+		destination.setFullYear(destination.getFullYear() + 1 + Math.floor(Math.random() * 99));
+
+		return `[TIME CIRCUITS ON]
+
+DESTINATION TIME     ${format(destination)}
+PRESENT TIME         ${format(new Date())}
+LAST TIME DEPARTED   ${format(new Date(1985, 9, 26, 1, 21))}
+
+Flux capacitor: fluxing
+Speed: 88 mph
+
+Nos vemos en el futuro ( • ֊ • )╯`;
+	},
+	future: () => COMMANDS.futuro(),
+	delorean: () => COMMANDS.futuro(),
+
+	'do a barrel roll': () => {
+		playEffect(sections[currentSection], 'barrel-roll', 1500);
+		return 'Peppy would be proud.';
+	},
+	barrelroll: () => COMMANDS['do a barrel roll'](),
+
+	'8ball': (...question) =>
+		question.length
+			? pick([
+					'It is certain.',
+					'Yes, but not in production.',
+					'Ask again after coffee.',
+					'The logs say no.',
+					'Undefined.',
+					'Only if you write tests.',
+					'Signs point to a caching issue.'
+				])
+			: `8ball: ask me something, like '8ball should I deploy today?'`,
+
+	coinflip: () => pick(['Heads', 'Tails', 'It landed on its edge. Fix it on Monday.']),
+	flip: () => '(╯°□°)╯︵ ┻━┻',
+	unflip: () => '┬─┬ノ( º _ ºノ)',
+	yes: (word = 'y') => `${`${word}\n`.repeat(30)}^C`,
+	btw: () => 'I use Spanix Linux, btw.',
+	hello: () => 'Hi! Type help to look around.',
+	hi: () => COMMANDS.hello(),
+	hola: () => '¡Hola! Escribe help para curiosear.',
+	who: () => `zonian   tty1    Jan 18 13:37
+you      pts/0   ${new Date().toTimeString().slice(0, 5)} (just looking around)`,
+
+	man: (page) => {
+		if (!page) return 'What manual page do you want?';
+		if (page === 'man') return 'Man, that is recursive.';
+		return Object.hasOwn(COMMANDS, page)
+			? `The manual for ${page} is one line long: run it and see.`
+			: `No manual entry for ${page}`;
+	},
+	which: (name) =>
+		name && Object.hasOwn(COMMANDS, name) ? `/usr/bin/${name}` : `${name ?? 'which'} not found`,
+	make: (target) =>
+		target
+			? `make: *** No rule to make target '${target}'.  Stop.`
+			: 'make: *** No targets specified and no makefile found.  Stop.',
+
+	sudo: (...args) => {
+		const command = args.join(' ');
+		if (!command) return 'usage: sudo <command>';
+		if (/^rm\b/.test(command)) return COMMANDS.rm(...args.slice(1));
+		if (args[0] === 'cat' && resolvePath(args[1]) === `${HOME}/.secrets`) {
+			return `[sudo] password for zonian: ********
+
+1. The frog wrote most of this site.
+2. There is a command hidden in hexadecimal.
+3. The cake is a lie.`;
+		}
+		return `[sudo] password for zonian:
+zonian is not in the sudoers file. This incident will be reported.`;
+	},
 
 	sl: () => `      ====        ________                ___________
   _D _|  |_______/        \\__I_I_____===__|_________|
@@ -1790,90 +2020,75 @@ You might have meant 'ls'...`,
             \`/++++/+++++++:          CPU: Coffee Lake (8) @ 4.2GHz
            \`/++++++++++++++:         Memory: 6144MiB / 16384MiB`,
 
-	ping: async (host) => {
+	ping: (...args) => {
+		const host = args.find((arg) => !/^(-.*|\d+)$/.test(arg));
 		if (!host) return 'ping: usage error: Destination address required';
 
-		const latency = () => (Math.random() * 20 + 10).toFixed(1);
+		const byte = () => Math.floor(Math.random() * 256);
+		const times = Array.from({ length: 4 }, () => Math.random() * 20 + 10);
+		const average = times.reduce((sum, time) => sum + time) / times.length;
 		const ttl = Math.floor(Math.random() * 10) + 54;
 
-		let output = `PING ${host} (${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}) 56(84) bytes of data.\n`;
+		return `PING ${host} (${byte()}.${byte()}.${byte()}.${byte()}) 56(84) bytes of data.
+${times.map((time, i) => `64 bytes from ${host}: icmp_seq=${i + 1} ttl=${ttl} time=${time.toFixed(1)} ms`).join('\n')}
 
-		for (let i = 1; i <= 4; i++) {
-			output += `64 bytes from ${host}: icmp_seq=${i} ttl=${ttl} time=${latency()} ms\n`;
-		}
-
-		const avgLatency = latency();
-		output += `\n--- ${host} ping statistics ---\n`;
-		output += `4 packets transmitted, 4 received, 0% packet loss, time 3003ms\n`;
-		output += `rtt min/avg/max/mdev = ${(parseFloat(avgLatency) - 2).toFixed(1)}/${avgLatency}/${(parseFloat(avgLatency) + 2).toFixed(1)}/0.${Math.floor(Math.random() * 900 + 100)} ms`;
-
-		return output;
+--- ${host} ping statistics ---
+4 packets transmitted, 4 received, 0% packet loss, time 3003ms
+rtt min/avg/max = ${Math.min(...times).toFixed(1)}/${average.toFixed(1)}/${Math.max(...times).toFixed(1)} ms`;
 	},
 
-	curl: async (url, ...flags) => {
-		if (!url) return "curl: try 'curl --help' for more information";
+	curl: async (...args) => {
+		const target = firstArgument(args);
+		if (!target) return "curl: try 'curl --help' for more information";
 
-		const headOnly = flags.includes('-I') || flags.includes('--head');
-		const verbose = flags.includes('-v') || flags.includes('--verbose');
-
+		const url = /^https?:\/\//.test(target) ? target : `https://${target}`;
 		try {
-			if (verbose) {
-				return `* Trying to connect to ${url}...
-* Connected
-> GET / HTTP/1.1
-> Host: ${url}
-> User-Agent: curl/8.0.1
-
-< HTTP/1.1 200 OK
-Fetching data...`;
-			}
-
-			const response = await fetch(
-				`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`
-			);
-
-			if (headOnly) {
-				return `HTTP/1.1 ${response.status} ${response.statusText}
+			const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+			const head = `HTTP/1.1 ${response.status} ${response.statusText}
 Content-Type: ${response.headers.get('content-type')}
 Date: ${new Date().toUTCString()}`;
-			}
+			if (args.includes('-I') || args.includes('--head')) return head;
 
 			const data = await response.text();
-			return data.substring(0, 2000) + (data.length > 2000 ? '\n\n... (truncated)' : '');
-		} catch (error) {
-			return `curl: (6) Could not resolve host: ${url}`;
+			const body = data.slice(0, 2000) + (data.length > 2000 ? '\n\n... (truncated)' : '');
+			return args.includes('-v') || args.includes('--verbose') ? `${head}\n\n${body}` : body;
+		} catch {
+			return `curl: (7) Failed to connect to ${target}
+Either it is down or CORS said no. Try 'curl zonian.dev' or 'curl api.github.com/zen'`;
 		}
 	},
 
-	wget: async (url, ...flags) => {
+	wget: (...args) => {
+		const url = firstArgument(args);
 		if (!url) return 'wget: missing URL';
+		if (args.includes('-q')) return '';
 
-		const quiet = flags.includes('-q');
+		return `--${new Date().toISOString()}--  ${url}
+Resolving ${url}... done.
+Connecting to ${url}... connected.
+HTTP request sent, awaiting response... 200 OK
+Length: unspecified [text/html]
+Saving to: '/dev/null'
 
-		try {
-			if (!quiet) {
-				let output = `--${new Date().toISOString()}--  ${url}\n`;
-				output += `Resolving ${url}... done.\n`;
-				output += `Connecting to ${url}... connected.\n`;
-				output += `HTTP request sent, awaiting response... 200 OK\n`;
-				output += `Length: unspecified [text/html]\n`;
-				output += `Saving to: 'index.html'\n\n`;
-				output += `index.html          100%[===================>]  12.34K\n\n`;
-				output += `'index.html' saved\n`;
+/dev/null           100%[===================>]  12.34K
 
-				return output;
-			}
-
-			return 'File downloaded successfully.';
-		} catch (error) {
-			return `wget: unable to resolve host address '${url}'`;
-		}
+Saved to '/dev/null'. It is very safe there.`;
 	},
 
-	echo: (args) => args || '',
-	'echo $PATH': () => `/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
-	'echo $USER': () => `zonian`,
-	'echo $HOME': () => `/home/zonian`,
+	echo: (...args) => {
+		const variables = {
+			PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+			USER: 'zonian',
+			HOME,
+			PWD: currentDirectory,
+			SHELL: '/bin/bash',
+			ANSWER: '42'
+		};
+		return args
+			.join(' ')
+			.replace(/^(["'])(.*)\1$/, '$2')
+			.replace(/\$(\w+)/g, (_, name) => variables[name.toUpperCase()] ?? '');
+	},
 
 	exit: () => `logout\n\nConnection to SpanixTeam closed.`,
 
@@ -1910,6 +2125,11 @@ Hint: ↑ ↑ ↓ ↓ ← → ← → B A`;
   matrix             Enter the Matrix
   konami             Konami code details
   xyzzy              Nothing happens
+  sql                Little Bobby Tables says hi
+  xss                Do not try this at home
+  rm -rf /           What could go wrong?
+  do a barrel roll   Z or R twice
+  sudo cat .secrets  Shhh
   sudo make me a sandwich
 
 Type any command to try it out.`;
@@ -1954,11 +2174,14 @@ Just kidding. This is a portfolio website.`,
 
 System performance: +300%`,
 
-	matrix: () => `Wake up, Neo...
+	matrix: () => {
+		setTimeout(matrixRain, 2500);
+		return `Wake up, Neo...
 The Matrix has you...
 Follow the white rabbit.
 
-Knock, knock, Neo.`,
+Knock, knock, Neo.`;
+	},
 
 	starwars: () => `A long time ago in a galaxy far, far away...
 
@@ -2117,201 +2340,260 @@ This is hex-encoded: \\x68\\x69\\x64\\x64\\x65\\x6e
 "The best place to hide a secret is in plain sight."`
 };
 
-let outputTimeout;
 const terminalInput = document.getElementById('terminal-input');
 const terminalOutput = document.getElementById('terminal-output');
+const promptPath = document.getElementById('prompt-path');
 const cursor = document.getElementById('cursor');
+const hasMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-document.addEventListener('keydown', (e) => {
-	konamiCode.push(e.key);
-	konamiCode = konamiCode.slice(-10);
+let commandHistory = loadStored('terminal_history', []);
+if (!Array.isArray(commandHistory)) commandHistory = [];
+let historyIndex = commandHistory.length;
+let outputTimeout;
+let outputId = 0;
 
-	if (konamiCode.join('') === konamiSequence.join('')) {
-		konamiActivated = true;
-		showTerminalOutput(COMMANDS.konami(), 'success');
-		konamiCode = [];
-	}
-});
+// Visual effects
 
-function adjustInputWidth() {
-	if (!terminalInput || !cursor) return;
-
-	const text = terminalInput.value;
-	const tempSpan = document.createElement('span');
-	tempSpan.style.font = window.getComputedStyle(terminalInput).font;
-	tempSpan.style.visibility = 'hidden';
-	tempSpan.style.position = 'absolute';
-	tempSpan.style.whiteSpace = 'pre';
-	tempSpan.textContent = text || '';
-	document.body.appendChild(tempSpan);
-
-	const textWidth = tempSpan.offsetWidth;
-	terminalInput.style.width = Math.max(30, textWidth + 5) + 'px';
-
-	document.body.removeChild(tempSpan);
-
-	const promptSpan = document.querySelector('.command-line');
-	if (promptSpan) {
-		const promptText = 'zonian@SpanixTeam:~$ ';
-		const tempPrompt = document.createElement('span');
-		tempPrompt.style.font = window.getComputedStyle(terminalInput).font;
-		tempPrompt.style.visibility = 'hidden';
-		tempPrompt.style.position = 'absolute';
-		tempPrompt.style.whiteSpace = 'pre';
-		tempPrompt.textContent = promptText;
-		document.body.appendChild(tempPrompt);
-
-		const promptWidth = tempPrompt.offsetWidth - 16;
-		document.body.removeChild(tempPrompt);
-
-		if (text.length === 0) {
-			cursor.style.left = promptWidth + 'px';
-		} else {
-			cursor.style.left = Math.min(612, promptWidth + textWidth) + 'px';
-		}
-	}
+function playEffect(target, className, duration) {
+	target.classList.add(className);
+	setTimeout(() => target.classList.remove(className), duration);
 }
 
-if (terminalInput) {
-	terminalInput.addEventListener('input', adjustInputWidth);
-	terminalInput.addEventListener('focus', adjustInputWidth);
-	terminalInput.addEventListener('blur', adjustInputWidth);
+function matrixRain() {
+	if (document.querySelector('.matrix-rain')) return;
 
-	terminalInput.addEventListener('keydown', (e) => {
-		if (e.key === 'ArrowUp') {
-			e.preventDefault();
-			if (historyIndex > 0) {
-				historyIndex--;
-				terminalInput.value = commandHistory[historyIndex] || '';
-				adjustInputWidth();
-			}
-		} else if (e.key === 'ArrowDown') {
-			e.preventDefault();
-			if (historyIndex < commandHistory.length) {
-				historyIndex++;
-				terminalInput.value = commandHistory[historyIndex] || '';
-				adjustInputWidth();
-			}
-		} else if (e.key === 'Enter') {
-			const input = terminalInput.value.trim();
-			terminalInput.value = '';
-			adjustInputWidth();
+	const canvas = document.createElement('canvas');
+	canvas.className = 'matrix-rain';
+	canvas.width = window.innerWidth;
+	canvas.height = window.innerHeight;
+	document.body.append(canvas);
 
-			if (input) {
-				commandHistory.push(input);
-				historyIndex = commandHistory.length;
-				localStorage.setItem('terminal_history', JSON.stringify(commandHistory));
+	const context = canvas.getContext('2d');
+	const size = 16;
+	const glyphs = 'アイウエオカキクケコサシスセソタチツテト0123456789ZONIAN';
+	const drops = Array.from({ length: Math.ceil(canvas.width / size) }, () =>
+		Math.floor((Math.random() * -canvas.height) / size)
+	);
+	context.font = `${size}px monospace`;
 
-				try {
-					if (window.umami && typeof window.umami.track === 'function') {
-						window.umami.track('terminal', { input });
-					} else if (typeof window.umami === 'function') {
-						window.umami('terminal', { input });
-					}
-				} catch (err) {}
+	const rain = setInterval(() => {
+		context.fillStyle = 'rgba(0, 0, 0, 0.06)';
+		context.fillRect(0, 0, canvas.width, canvas.height);
+		context.fillStyle = '#00ff41';
+		drops.forEach((y, x) => {
+			context.fillText(pick([...glyphs]), x * size, y * size);
+			drops[x] = y * size > canvas.height && Math.random() > 0.97 ? 0 : y + 1;
+		});
+	}, 50);
 
-				executeCommand(input);
-			}
-		}
+	const stop = () => {
+		clearInterval(rain);
+		clearTimeout(limit);
+		canvas.remove();
+		document.removeEventListener('keydown', stop);
+	};
+	const limit = setTimeout(stop, 12000);
+	document.addEventListener('keydown', stop);
+	canvas.addEventListener('click', (e) => {
+		e.stopPropagation();
+		stop();
 	});
-
-	document.querySelector('.command-line')?.addEventListener('click', () => {
-		terminalInput.focus();
-	});
-
-	adjustInputWidth();
-
-	setTimeout(() => {
-		terminalInput.focus();
-	}, 100);
 }
 
-async function executeCommand(input) {
-	const parts = input.split(' ');
-	const command = parts[0].toLowerCase();
-	const args = parts.slice(1);
+// Running commands
 
-	let output;
-	let type = 'success';
+const FILTERS = {
+	cowsay: (text) => COMMANDS.cowsay(text),
+	lolcat: (text) => text,
+	rev: (text) =>
+		text
+			.split('\n')
+			.map((line) => [...line].reverse().join(''))
+			.join('\n'),
+	grep: (text, ...args) => {
+		const word = (firstArgument(args) ?? '').replace(/^["']|["']$/g, '').toLowerCase();
+		return text
+			.split('\n')
+			.filter((line) => line.toLowerCase().includes(word))
+			.join('\n');
+	},
+	head: (text) => text.split('\n').slice(0, 10).join('\n'),
+	tail: (text) => text.split('\n').slice(-10).join('\n'),
+	wc: (text) => `${text.split('\n').length} lines, ${text.length} characters`
+};
 
-	if (command === 'cat' || command === 'vim' || command === 'nano') {
-		output = COMMANDS[command](args[0]);
-	} else if (command === 'cd') {
-		output = COMMANDS.cd(args[0]);
-	} else if (command === 'ping') {
-		output = await COMMANDS.ping(args[0]);
-	} else if (command === 'curl' || command === 'wget') {
+// Finds the longest known command ("apt install") and passes the rest as arguments
+function findCommand(input) {
+	const [name, ...rest] = input.split(/\s+/);
+	const words = [name.toLowerCase(), ...rest];
+
+	for (let length = words.length; length > 0; length--) {
+		const key = words.slice(0, length).join(' ');
+		const match = [key, key.toLowerCase()].find((option) => Object.hasOwn(COMMANDS, option));
+		if (match) return { run: COMMANDS[match], args: words.slice(length) };
+	}
+	return null;
+}
+
+async function executeCommand(text) {
+	const input = text.replace(/\s*\|\s*/g, ' | ');
+	const [first, ...filters] = findCommand(input)?.args.includes('|')
+		? input.split('|').map((part) => part.trim())
+		: [input];
+	const missing = [first, ...filters]
+		.map((part, i) => [part.split(/\s+/)[0], i])
+		.find(([name, i]) => (i ? !Object.hasOwn(FILTERS, name) : !findCommand(first)));
+
+	if (missing) {
+		showTerminalOutput(`bash: ${missing[0]}: command not found`, 'error');
+		return;
+	}
+
+	const { run, args } = findCommand(first);
+	let output = run(...args);
+
+	if (output instanceof Promise) {
 		showTerminalOutput('Fetching...', 'warning');
-		output = await COMMANDS[command](args[0], ...args.slice(1));
-	} else if (command === 'echo') {
-		const fullCmd = input.toLowerCase();
-		if (fullCmd === 'echo $path') output = COMMANDS['echo $PATH']();
-		else if (fullCmd === 'echo $user') output = COMMANDS['echo $USER']();
-		else if (fullCmd === 'echo $home') output = COMMANDS['echo $HOME']();
-		else output = args.join(' ');
-	} else {
-		output = COMMANDS[input.toLowerCase()] || COMMANDS[command];
-		output = typeof output === 'function' ? output() : output;
+		output = await output;
+	}
+	for (const filter of filters) {
+		const [name, ...filterArgs] = filter.split(/\s+/);
+		output = FILTERS[name](output, ...filterArgs);
 	}
 
-	if (output === undefined) {
-		output = `bash: ${command}: command not found`;
-		type = 'error';
-	}
-
-	if (output) {
-		showTerminalOutput(output, type);
-	}
+	if (output) showTerminalOutput(output, /^lolcat\b/.test(filters.at(-1)) ? 'lolcat' : 'success');
+	else hideTerminalOutput();
 }
 
 async function showTerminalOutput(text, type = 'success') {
+	const id = ++outputId;
 	clearTimeout(outputTimeout);
 	terminalOutput.className = `terminal-output show ${type}`;
+	terminalOutput.classList.toggle('columns', /\S {3,}\S|^ {4,}\S/m.test(text));
 	terminalOutput.textContent = '';
 
-	const lines = text.split('\n');
-
-	for (let i = 0; i < lines.length; i++) {
-		terminalOutput.textContent += lines[i] + (i < lines.length - 1 ? '\n' : '');
+	for (const line of text.split('\n')) {
+		terminalOutput.append(`${line}\n`);
 		terminalOutput.scrollTop = terminalOutput.scrollHeight;
 		await new Promise((resolve) => setTimeout(resolve, 15));
+		// Another command started or the terminal was closed
+		if (id !== outputId) return;
 	}
 
-	outputTimeout = setTimeout(() => {
-		hideTerminalOutput();
-	}, 60000);
+	outputTimeout = setTimeout(hideTerminalOutput, 60000);
 }
 
 function hideTerminalOutput() {
+	outputId++;
 	clearTimeout(outputTimeout);
 	terminalOutput.classList.remove('show');
 }
 
-document.addEventListener('click', (e) => {
-	if (
-		!terminalOutput.contains(e.target) &&
-		!document.querySelector('.command-line')?.contains(e.target)
-	) {
-		hideTerminalOutput();
+// Input
+
+function setInput(value) {
+	terminalInput.value = value;
+	adjustInput();
+}
+
+function adjustInput() {
+	const { length } = terminalInput.value;
+	// The font is monospace, so one character is one "ch"
+	terminalInput.style.width = `${Math.max(3, length + 1)}ch`;
+	cursor.style.left = `min(${length - 0.5}ch, 100% - 1ch)`;
+}
+
+function moveInHistory(step) {
+	historyIndex = Math.min(commandHistory.length, Math.max(0, historyIndex + step));
+	setInput(commandHistory[historyIndex] ?? '');
+}
+
+function complete() {
+	const words = terminalInput.value.split(' ');
+	const last = words.pop();
+	let options;
+
+	if (words.length) {
+		const folder = last.slice(0, last.lastIndexOf('/') + 1);
+		options = listDirectory(resolvePath(folder || '.'))
+			.filter(
+				({ name }) => !name.startsWith('.') || last.slice(folder.length).startsWith('.')
+			)
+			.map(({ name, isDir }) => folder + name + (isDir ? '/' : ''));
+	} else {
+		options = [...new Set(Object.keys(COMMANDS).map((key) => key.split(' ')[0]))].filter(
+			(name) => name !== '\x68\x69\x64\x64\x65\x6e'
+		);
+	}
+
+	options = options.filter((option) => option.startsWith(last));
+	if (!options.length) return;
+
+	let common = options[0];
+	while (!options.every((option) => option.startsWith(common))) common = common.slice(0, -1);
+	if (options.length === 1 && !common.endsWith('/')) common += ' ';
+
+	if (common === last) showTerminalOutput(options.join('  '));
+	else setInput([...words, common].join(' '));
+}
+
+function submit() {
+	const input = terminalInput.value.trim();
+	setInput('');
+	if (!input) return;
+	// Closes the on-screen keyboard, which would cover the answer
+	if (!hasMouse) terminalInput.blur();
+
+	commandHistory = [...commandHistory, input].slice(-HISTORY_LIMIT);
+	historyIndex = commandHistory.length;
+	store('terminal_history', commandHistory);
+
+	window.umami?.track?.('terminal', { input });
+	executeCommand(input);
+}
+
+terminalInput.addEventListener('input', adjustInput);
+
+terminalInput.addEventListener('keydown', (e) => {
+	if (e.isComposing) return;
+
+	if (e.key === 'ArrowUp') moveInHistory(-1);
+	else if (e.key === 'ArrowDown') moveInHistory(1);
+	else if (e.key === 'Enter') submit();
+	else if (e.key === 'Tab' && !e.shiftKey && terminalInput.value) complete();
+	else if (e.key === 'l' && e.ctrlKey) hideTerminalOutput();
+	else return;
+
+	e.preventDefault();
+});
+
+const KONAMI =
+	'ArrowUp ArrowUp ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight b a'.split(' ');
+let pressedKeys = [];
+
+document.addEventListener('keydown', (e) => {
+	if (!e.key) return;
+	if (e.key === 'Escape') hideTerminalOutput();
+
+	const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+	pressedKeys = [...pressedKeys, key].slice(-KONAMI.length);
+	if (pressedKeys.join() === KONAMI.join()) {
+		e.preventDefault();
+		konamiActivated = true;
+		store('terminal_konami', true);
+		setInput('');
+		showTerminalOutput(COMMANDS.konami());
 	}
 });
 
-terminalOutput?.addEventListener(
-	'wheel',
-	(e) => {
-		e.stopPropagation();
-	},
-	{ passive: false }
-);
+document.addEventListener('click', (e) => {
+	if (e.target.closest('.command-line')) terminalInput.focus();
+	else if (!terminalOutput.contains(e.target)) hideTerminalOutput();
+});
 
-terminalOutput?.addEventListener(
-	'touchmove',
-	(e) => {
-		e.stopPropagation();
-	},
-	{ passive: false }
-);
+adjustInput();
 
-if (typeof module !== 'undefined' && module.exports) {
-	module.exports = { COMMANDS, executeCommand };
+// On touch screens this would open the keyboard
+if (hasMouse) {
+	terminalInput.focus({ preventScroll: true });
 }

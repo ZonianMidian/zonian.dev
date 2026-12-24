@@ -1,85 +1,154 @@
 <!doctype html>
 <html lang="en">
 	<head>
-		<title>Zonian 💻</title>
 		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta
+			name="viewport"
+			content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+		<title>Zonian 💻</title>
+		<meta
+			name="description"
+			content="Personal site of Zonian (ZonianMidian), developer of tools for Twitch and other web projects. Nos vemos en el futuro ( • ֊ • )╯" />
+		<meta name="author" content="ZonianMidian" />
+		<meta name="theme-color" content="#2d003a" />
+		<link rel="canonical" href="https://zonian.dev/" />
+		<link rel="icon" href="/favicon.ico" sizes="256x256" />
+		<link rel="apple-touch-icon" href="/static/apple-touch-icon.png" />
+
+		<meta property="og:type" content="profile" />
+		<meta property="og:site_name" content="zonian.dev" />
+		<meta property="og:title" content="Zonian 💻" />
+		<meta property="og:description" content="Nos vemos en el futuro ( • ֊ • )╯" />
+		<meta property="og:url" content="https://zonian.dev/" />
+		<meta property="og:image" content="https://zonian.dev/static/og.jpg" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="profile:username" content="ZonianMidian" />
+		<meta name="twitter:card" content="summary_large_image" />
+
+		<link rel="preload" href="./static/Outfit.woff2" as="font" type="font/woff2" crossorigin />
+		<link rel="stylesheet" href="https://littlelink.io/css/brands.css" />
+		<link rel="stylesheet" href="./static/main.css" />
+
+		<script type="application/ld+json" id="structured-data">
+			{
+				"@context": "https://schema.org",
+				"@graph": [
+					{
+						"@type": "WebSite",
+						"@id": "https://zonian.dev/#website",
+						"url": "https://zonian.dev/",
+						"name": "zonian.dev",
+						"alternateName": "Zonian",
+						"inLanguage": "en"
+					},
+					{
+						"@type": "ProfilePage",
+						"@id": "https://zonian.dev/#page",
+						"url": "https://zonian.dev/",
+						"isPartOf": { "@id": "https://zonian.dev/#website" },
+						"mainEntity": {
+							"@type": "Person",
+							"@id": "https://zonian.dev/#zonian",
+							"name": "Zonian",
+							"alternateName": "ZonianMidian",
+							"url": "https://zonian.dev/",
+							"image": "https://zonian.dev/static/avatar.webp"
+						}
+					}
+				]
+			}
+		</script>
+
 		<script
 			defer
 			src="https://intel.supa.sh/script.js"
 			data-website-id="55cf978a-0b8e-48fa-9adf-e6b71bda8200"></script>
-		<link
-			rel="stylesheet"
-			type="text/css"
-			media="screen"
-			href="https://littlelink.io/css/brands.css" />
-		<link rel="stylesheet" type="text/css" media="screen" href="./static/main.css" />
-		<meta property="og:site_name" content="zonian.dev" />
-		<meta property="og:title" content="Zonian 💻" />
-		<meta property="og:url" content="https://zonian.dev" />
-		<meta property="og:image" content="https://zonian.dev/static/avatar.webp" />
-		<meta property="og:description" content="Nos vemos en el futuro ( • ֊ • )╯" />
-		<meta name="description" content="Nos vemos en el futuro ( • ֊ • )╯" />
+		<script defer src="./static/main.js"></script>
+		<script defer src="./static/presence.js"></script>
+		<script defer src="./static/terminal.js"></script>
 	</head>
 
 	<body>
-		<nav class="navbar">
+		<header class="navbar">
 			<div class="command-line">
-				<span class="prompt">zonian@SpanixTeam</span>:<span class="path">~</span>$
-				<input
-					type="text"
-					id="terminal-input"
-					class="terminal-input"
-					autocomplete="off"
-					spellcheck="false"
-					aria-autocomplete="none"
-					placeholder="..." />
-				<span id="cursor">│</span>
+				<span class="prompt-text"
+					><span class="prompt">zonian@SpanixTeam</span>:<span
+						class="path"
+						id="prompt-path"
+						>~</span
+					></span
+				>$
+				<span class="terminal-field">
+					<input
+						type="text"
+						id="terminal-input"
+						class="terminal-input"
+						aria-label="Terminal. Type help to see the commands"
+						autocapitalize="off"
+						autocomplete="off"
+						autocorrect="off"
+						enterkeyhint="go"
+						spellcheck="false"
+						placeholder="..." />
+					<span id="cursor" aria-hidden="true">│</span>
+				</span>
 			</div>
-			<div class="menu-icon" id="menu-toggle">
-				<span>☰</span>
-			</div>
-			<ul class="nav-links" id="nav-links">
-				<li><a href="#profile" data-umami-event="nav-profile">Profile</a></li>
-				<li><a href="#socials" data-umami-event="nav-socials">Socials</a></li>
-				<li><a href="#projects" data-umami-event="nav-projects">Projects</a></li>
-			</ul>
-		</nav>
+			<button
+				type="button"
+				class="menu-icon"
+				id="menu-toggle"
+				aria-label="Menu"
+				aria-controls="nav-links"
+				aria-expanded="false">
+				☰
+			</button>
+			<nav aria-label="Sections">
+				<ul class="nav-links" id="nav-links">
+					<li><a href="#profile" data-umami-event="nav-profile">Profile</a></li>
+					<li><a href="#socials" data-umami-event="nav-socials">Socials</a></li>
+					<li><a href="#projects" data-umami-event="nav-projects">Projects</a></li>
+				</ul>
+			</nav>
+		</header>
 
-		<div id="terminal-output" class="terminal-output"></div>
+		<div id="terminal-output" class="terminal-output" role="log" tabindex="-1"></div>
 
-		<section id="profile">
-			<div class="background"></div>
-			<div class="profile-content">
-				<div class="profile-card">
-					<img src="./static/avatar.webp" alt="Profile Picture" class="profile-img" />
-					<p class="title">Zonian<span class="sm">.dev</span></p>
-					<p id="bio-text">Nos vemos en el futuro</p>
-					<p>( • ֊ • )╯</p>
+		<main>
+			<section id="profile">
+				<div class="background"></div>
+				<div class="profile-content">
+					<div class="profile-card">
+						<img
+							src="./static/avatar.webp"
+							alt="Zonian's avatar: a frog in a top hat typing on a laptop"
+							class="profile-img"
+							width="200"
+							height="200"
+							fetchpriority="high" />
+						<h1 class="title">Zonian<span class="sm">.dev</span></h1>
+						<p id="bio-text" lang="es">Nos vemos en el futuro</p>
+						<p aria-hidden="true">( • ֊ • )╯</p>
+					</div>
+					<div id="presence" class="presence" data-user="651500580161716224"></div>
 				</div>
-				<div id="now-playing">
-					<embed src="https://www.itsbr0dyy.dev/lastfm/ZonianMidian?hide=true" />
+			</section>
+
+			<section id="socials">
+				<div class="background"></div>
+				<h2 class="section-title">Socials</h2>
+				<div class="social-buttons" id="socials-container"></div>
+			</section>
+
+			<section id="projects">
+				<div class="background"></div>
+				<h2 class="section-title">Projects</h2>
+				<div class="projects-wrapper">
+					<div class="portal portal-left"></div>
+					<div class="projects-carousel" id="projects-carousel"></div>
+					<div class="portal portal-right"></div>
 				</div>
-			</div>
-		</section>
-
-		<section id="socials">
-			<div class="background"></div>
-			<h1>Socials</h1>
-			<div class="social-buttons" id="socials-container"></div>
-		</section>
-
-		<section id="projects">
-			<div class="background"></div>
-			<h1>Projects</h1>
-			<div class="projects-wrapper">
-				<div class="portal portal-left"></div>
-				<div class="projects-carousel" id="projects-carousel"></div>
-				<div class="portal portal-right"></div>
-			</div>
-		</section>
-
-		<script src="./static/terminal.js"></script>
-		<script src="./static/main.js"></script>
+			</section>
+		</main>
 	</body>
 </html>

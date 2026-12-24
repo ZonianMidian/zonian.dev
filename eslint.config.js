@@ -13,5 +13,9 @@ export default [
 				...globals.node
 			}
 		}
+	},
+	{
+		files: ['static/**/*.js'],
+		languageOptions: { sourceType: 'script' }
 	}
 ];

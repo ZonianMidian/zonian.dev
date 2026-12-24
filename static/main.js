@@ -1,364 +1,327 @@
+const siteData = { projects: [], socials: [] };
+
+// Navigation
 const menuToggle = document.getElementById('menu-toggle');
 const navLinks = document.getElementById('nav-links');
+const sections = [...document.querySelectorAll('section')];
 
-if (menuToggle && navLinks) {
-	menuToggle.addEventListener('click', (e) => {
-		e.stopPropagation();
-		navLinks.classList.toggle('active');
-	});
-
-	navLinks.querySelectorAll('a').forEach((link) => {
-		link.addEventListener('click', () => {
-			navLinks.classList.remove('active');
-		});
-	});
-
-	document.addEventListener('click', (e) => {
-		if (!navLinks.contains(e.target) && !menuToggle.contains(e.target)) {
-			navLinks.classList.remove('active');
-		}
-	});
+function setMenu(open) {
+	navLinks.classList.toggle('active', open);
+	menuToggle.setAttribute('aria-expanded', String(open));
 }
 
-let isScrolling = false;
+menuToggle.addEventListener('click', () => setMenu(!navLinks.classList.contains('active')));
+
+document.addEventListener('click', (e) => {
+	if (e.target.closest('#nav-links a') || !e.target.closest('#nav-links, #menu-toggle')) {
+		setMenu(false);
+	}
+});
+
+document.addEventListener('keydown', (e) => {
+	if (e.key === 'Escape') setMenu(false);
+});
+
+let currentSection = 0;
+
+const sectionObserver = new IntersectionObserver(
+	(entries) => {
+		// One call can bring several changes: the last one is where the page ended up
+		const entry = entries.filter((e) => e.isIntersecting).pop();
+		if (!entry) return;
+
+		currentSection = sections.indexOf(entry.target);
+		navLinks.querySelectorAll('a').forEach((link) => {
+			if (link.hash === `#${entry.target.id}`) link.setAttribute('aria-current', 'true');
+			else link.removeAttribute('aria-current');
+		});
+		history.replaceState(
+			null,
+			'',
+			currentSection ? `#${entry.target.id}` : location.pathname + location.search
+		);
+	},
+	{ rootMargin: '-50% 0px -50% 0px' }
+);
+sections.forEach((section) => sectionObserver.observe(section));
+
+// One wheel gesture = one section, only where every section fits on screen
 let lastScrollTime = 0;
 
 document.addEventListener(
 	'wheel',
 	(event) => {
-		const terminalOutput = document.getElementById('terminal-output');
-		if (terminalOutput && terminalOutput.classList.contains('show')) {
-			return;
-		}
+		const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+		const terminalOpen = document.querySelector('.terminal-output.show');
+		const fits = sections.every((section) => section.offsetHeight <= window.innerHeight + 1);
 
-		if (window.innerWidth > 768) {
-			const now = Date.now();
-			if (now - lastScrollTime < 1000) {
-				event.preventDefault();
-				return;
-			}
+		if (event.ctrlKey || sideways || terminalOpen || !fits || window.innerWidth <= 768) return;
 
-			event.preventDefault();
+		event.preventDefault();
+		if (Date.now() - lastScrollTime < 1000) return;
 
-			if (isScrolling) return;
-
-			const sections = document.querySelectorAll('section');
-			const currentScroll = window.scrollY;
-			const viewportHeight = window.innerHeight;
-
-			let currentSectionIndex = -1;
-			sections.forEach((section, index) => {
-				const rect = section.getBoundingClientRect();
-				if (Math.abs(rect.top) < viewportHeight / 2) {
-					currentSectionIndex = index;
-				}
-			});
-
-			let targetSection;
-			if (event.deltaY > 0) {
-				if (currentSectionIndex < sections.length - 1) {
-					targetSection = sections[currentSectionIndex + 1];
-				}
-			} else {
-				if (currentSectionIndex > 0) {
-					targetSection = sections[currentSectionIndex - 1];
-				}
-			}
-
-			if (targetSection) {
-				isScrolling = true;
-				lastScrollTime = now;
-				targetSection.scrollIntoView({ behavior: 'smooth' });
-				window.history.pushState(null, null, `#${targetSection.id}`);
-
-				setTimeout(() => {
-					isScrolling = false;
-				}, 1000);
-			}
+		const target = sections[currentSection + Math.sign(event.deltaY)];
+		if (target) {
+			lastScrollTime = Date.now();
+			target.scrollIntoView();
 		}
 	},
 	{ passive: false }
 );
 
-let touchStartY = 0;
-let touchEndY = 0;
+const bioText = document.getElementById('bio-text');
+const messages = [
+	['es', 'Nos vemos en el futuro'],
+	['en', 'See you in the future'],
+	['fr', 'À bientôt dans le futur'],
+	['it', 'Ci vediamo nel futuro'],
+	['sv', 'Vi ses i framtiden'],
+	['de', 'Wir sehen uns in der Zukunft'],
+	['pt', 'Até breve no futuro'],
+	['ja', '未来で会いましょう'],
+	['zh', '我们未来见'],
+	['ru', 'Увидимся в будущем'],
+	['pt-BR', 'Nos vemos no futuro'],
+	['da', 'Vi ses i fremtiden'],
+	['nl', 'Tot ziens in de toekomst'],
+	['ar', 'نلتقي في المستقبل'],
+	['hi', 'भविष्य में मिलते हैं'],
+	['ko', '미래에서 만나요'],
+	['tr', 'Gelecekte görüşürüz'],
+	['fi', 'Nähdään tulevaisuudessa'],
+	['cs', 'Na shledanou v budoucnosti'],
+	['pl', 'Do zobaczenia w przyszłości'],
+	['ro', 'Ne vedem în viitor'],
+	['el', 'Θα τα πούμε στο μέλλον'],
+	['he', 'נתראה בעתיד'],
+	['id', 'Sampai jumpa di masa depan'],
+	['th', 'เจอกันในอนาคต'],
+	['vi', 'Hẹn gặp lại trong tương lai'],
+	['si', 'අනාගතයේදී හමුවෙමු']
+];
+let messageIndex = 0;
 
-document.addEventListener(
-	'touchstart',
-	(e) => {
-		const terminalOutput = document.getElementById('terminal-output');
-		if (terminalOutput && terminalOutput.classList.contains('show')) {
-			return;
-		}
-		touchStartY = e.changedTouches[0].screenY;
-	},
-	{ passive: true }
-);
+setInterval(() => {
+	if (document.hidden) return;
+	bioText.style.opacity = '0';
+	setTimeout(() => {
+		messageIndex = (messageIndex + 1) % messages.length;
+		[bioText.lang, bioText.textContent] = messages[messageIndex];
+		bioText.style.opacity = '1';
+	}, 500);
+}, 3000);
 
-document.addEventListener(
-	'touchend',
-	(e) => {
-		const terminalOutput = document.getElementById('terminal-output');
-		if (terminalOutput && terminalOutput.classList.contains('show')) {
-			return;
-		}
-		touchEndY = e.changedTouches[0].screenY;
-		handleSwipe();
-	},
-	{ passive: true }
-);
+// Socials and projects: everything comes from socials.json and projects.json.
+// "slug" picks the LittleLink button style and "icon" its image: https://littlelink.io
+const iconURL = (name) => `https://littlelink.io/images/icons/${name}.svg`;
+const eventName = (text) => text.toLowerCase().replace(/\s+/g, '_');
 
-function handleSwipe() {
-	const swipeThreshold = 50;
-	const diff = touchStartY - touchEndY;
-
-	if (Math.abs(diff) > swipeThreshold) {
-		const sections = document.querySelectorAll('section');
-		const currentScroll = window.scrollY;
-		const viewportHeight = window.innerHeight;
-
-		let currentSectionIndex = -1;
-		sections.forEach((section, index) => {
-			const rect = section.getBoundingClientRect();
-			if (Math.abs(rect.top) < viewportHeight / 2) {
-				currentSectionIndex = index;
-			}
-		});
-
-		let targetSection;
-		if (diff > 0) {
-			if (currentSectionIndex < sections.length - 1) {
-				targetSection = sections[currentSectionIndex + 1];
-			}
-		} else {
-			if (currentSectionIndex > 0) {
-				targetSection = sections[currentSectionIndex - 1];
-			}
-		}
-
-		if (targetSection) {
-			targetSection.scrollIntoView({ behavior: 'smooth' });
-			window.history.pushState(null, null, `#${targetSection.id}`);
-		}
-	}
+async function loadJSON(name) {
+	const response = await fetch(`./${name}.json`);
+	if (!response.ok) throw new Error(`${name}.json: HTTP ${response.status}`);
+	return (siteData[name] = await response.json());
 }
 
-document.querySelectorAll('.navbar a').forEach((link) => {
-	link.addEventListener('click', (event) => {
-		event.preventDefault();
-		const targetId = event.target.getAttribute('href').slice(1);
-		const targetSection = document.getElementById(targetId);
-		if (targetSection) {
-			targetSection.scrollIntoView({ behavior: 'smooth' });
-			window.history.pushState(null, null, `#${targetId}`);
-		}
-	});
-});
-
-document.addEventListener('DOMContentLoaded', function () {
-	const nowPlaying = document.getElementById('now-playing');
-	if (nowPlaying) {
-		setTimeout(() => {
-			nowPlaying.style.opacity = '1';
-		}, 2000);
-	}
-
-	const bioTextElement = document.getElementById('bio-text');
-	if (bioTextElement) {
-		const messages = [
-			'See you in the future',
-			'À bientôt dans le futur',
-			'Ci vediamo nel futuro',
-			'Vi ses i framtiden',
-			'Wir sehen uns in der Zukunft',
-			'Até breve no futuro',
-			'未来で会いましょう',
-			'我们未来见',
-			'Увидимся в будущем',
-			'Nos vemos en el futuro',
-			'Nos vemos no futuro',
-			'Vi ses i fremtiden',
-			'Tot ziens in de toekomst',
-			'مستقبلاً نلتقي',
-			'भविष्य में मिलते हैं',
-			'미래에서 만나요',
-			'Görüşürüz gelecekte',
-			'Nähdään tulevaisuudessa',
-			'Na shledanou v budoucnosti',
-			'Do zobaczenia w przyszłości',
-			'Te vedem în viitor',
-			'Θα τα πούμε στο μέλλον',
-			'תתראה בעתיד',
-			'Jumpa di masa depan',
-			'เจอกันในอนาคต',
-			'Hẹn gặp lại trong tương lai',
-			'අනාගතයේදී හමුවෙමු'
-		];
-
-		let currentIndex = 0;
-
-		function changeBioText() {
-			bioTextElement.style.opacity = '0';
-			setTimeout(() => {
-				currentIndex = (currentIndex + 1) % messages.length;
-				bioTextElement.textContent = messages[currentIndex];
-				bioTextElement.style.opacity = '1';
-			}, 500);
-		}
-
-		setInterval(changeBioText, 3000);
-	}
-
-	const sections = document.querySelectorAll('section');
-	const backgrounds = document.querySelectorAll('.background');
-
-	function adjustOpacity() {
-		sections.forEach((section, index) => {
-			const rect = section.getBoundingClientRect();
-			const visiblePercentage = Math.max(
-				0,
-				Math.min(1, (window.innerHeight - rect.top) / rect.height)
-			);
-			if (backgrounds[index]) {
-				backgrounds[index].style.opacity =
-					visiblePercentage > 0 ? 0.2 + visiblePercentage * 0.15 : 0;
-			}
-		});
-	}
-
-	window.addEventListener('scroll', adjustOpacity);
-	adjustOpacity();
-
-	if (window.location.hash) {
-		setTimeout(() => {
-			const target = document.querySelector(window.location.hash);
-			if (target) {
-				target.scrollIntoView({ behavior: 'smooth' });
-			}
-		}, 100);
-	}
-});
-
-fetch('./socials.json')
-	.then((response) => response.json())
-	.then((data) => {
-		const socialsContainer = document.getElementById('socials-container');
-		if (socialsContainer) {
-			data.forEach((social) => {
-				const slug = social.slug ?? social.name.toLowerCase();
-				const logo = social.icon ?? social.name.toLowerCase();
-				const name = social.name;
-
-				const button = document.createElement('a');
-				button.classList.add('button', `button-${slug}`);
-				button.href = `https://${social.url}`;
-				button.target = '_blank';
-				button.rel = 'noopener noreferrer';
-				button.role = 'button';
-				button.dataset.umamiEvent = `social-${social.name.toLowerCase().replace(/\s+/g, '_')}`;
-				button.innerHTML = `<img src="https://littlelink.io/images/icons/${logo}.svg" alt="${name} Logo" loading="lazy" />${name}`;
-
-				socialsContainer.appendChild(button);
-			});
-		}
+const socialsReady = loadJSON('socials')
+	.then((socials) => {
+		document.getElementById('socials-container').innerHTML = socials
+			.map(({ name, url, slug = name.toLowerCase(), icon = name.toLowerCase() }) => {
+				return `<a class="button button-${slug}"
+					href="https://${url}"
+					target="_blank"
+					rel="me noopener noreferrer"
+					data-umami-event="social-${eventName(name)}">
+					<img class="icon" src="${iconURL(icon)}" alt="" width="24" height="24" />${name}
+				</a>`;
+			})
+			.join('');
 	})
 	.catch((error) => console.error('Error loading socials:', error));
 
-fetch('./projects.json')
-	.then((response) => response.json())
-	.then((data) => {
-		const carousel = document.getElementById('projects-carousel');
-		if (carousel && data.length > 0) {
-			const minCards = 20;
-			const repeatCount = Math.ceil(minCards / data.length);
+function projectCard({ image, title, description, links }) {
+	const linksHTML = links
+		.map(
+			({ name, slug, url }) => `<a href="https://${url}"
+				target="_blank"
+				rel="noopener noreferrer"
+				aria-label="${title}: ${name}"
+				data-umami-event="project-${eventName(name)}-${eventName(title)}">
+				<img class="icon" src="${iconURL(slug)}" alt="" width="20" height="20" />${name}
+			</a>`
+		)
+		.join('');
 
-			const projectsHTML = [];
-			for (let i = 0; i < repeatCount; i++) {
-				data.forEach((project) => {
-					const linksHTML = project.links
-						.map(
-							(link) =>
-								`<a href="https://${link.url}" 
-									data-umami-event="project-${link.name.toLowerCase()}-${project.title.toLowerCase().replace(/\s+/g, '_')}" 
-									target="_blank" 
-									rel="noopener noreferrer">
-									<img src="https://littlelink.io/images/icons/${link.slug}.svg" 
-										alt="${link.name}" 
-										loading="lazy" /> 
-									${link.name}
-								</a>`
-						)
-						.join('');
+	return `<article class="project-card">
+		<img src="${image}" alt="" width="218" height="120" loading="lazy" />
+		<h3>${title}</h3>
+		<p>${description}</p>
+		<div class="project-links">${linksHTML}</div>
+	</article>`;
+}
 
-					projectsHTML.push(`
-						<div class="project-card">
-							<img src="${project.image}" alt="${project.title} Image" loading="lazy" />
-							<h2>${project.title}</h2>
-							<p>${project.description}</p>
-							<div class="project-links">
-								${linksHTML}
-							</div>
-						</div>
-					`);
-				});
-			}
+// Endless strip: every set is identical, so jumping back one set cannot be seen.
+// It moves on its own and can be dragged or swiped both ways
+function startCarousel(carousel, count, sets) {
+	const wrapper = carousel.parentElement;
+	const firstSet = carousel.firstElementChild;
+	const lap = count * 9000;
+	const motion = carousel.animate(
+		[{ transform: 'none' }, { transform: `translateX(${-100 / sets}%)` }],
+		{ duration: lap, iterations: Infinity }
+	);
+	// Far from zero, so there is always room to go backwards
+	motion.currentTime = lap * 1000;
 
-			carousel.innerHTML = projectsHTML.join('');
+	const holds = new Set();
+	const hold = (reason) => {
+		holds.add(reason);
+		motion.pause();
+	};
+	const release = (reason) => {
+		holds.delete(reason);
+		if (!holds.size) motion.play();
+	};
+	const move = (pixels) => {
+		motion.currentTime -= (pixels / firstSet.offsetWidth) * lap;
+	};
 
-			const cardWidth = 250;
-			const gap = 32;
+	let drag = null;
+	let glide;
+	let rest;
 
-			let position = 0;
-			const speed = 0.5;
-			let animationId;
-			let isPaused = false;
+	// After a swipe it slows down little by little and then goes on by itself
+	function glideFrom(speed, time) {
+		glide = requestAnimationFrame((now) => {
+			const elapsed = Math.max(0, now - time);
+			move(speed * elapsed);
+			const next = speed * 0.996 ** elapsed;
+			if (Math.abs(next) > 0.03) return glideFrom(next, now);
+			release('glide');
+		});
+	}
 
-			function animate() {
-				if (!isPaused) {
-					position -= speed;
+	wrapper.addEventListener('pointerdown', (e) => {
+		if (!e.isPrimary || e.button) return;
+		cancelAnimationFrame(glide);
+		clearTimeout(rest);
+		holds.delete('glide');
+		drag = { id: e.pointerId, from: e.clientX, x: e.clientX, time: e.timeStamp, speed: 0 };
+		hold('drag');
+	});
 
-					if (Math.abs(position) >= (cardWidth + gap) * data.length) {
-						position = 0;
-					}
-
-					carousel.style.transform = `translateX(${position}px)`;
-				}
-				animationId = requestAnimationFrame(animate);
-			}
-
-			const projectCards = carousel.querySelectorAll('.project-card');
-			projectCards.forEach((card) => {
-				card.addEventListener('mouseenter', () => {
-					isPaused = true;
-					carousel.classList.add('paused');
-				});
-
-				card.addEventListener('mouseleave', () => {
-					isPaused = false;
-					carousel.classList.remove('paused');
-				});
-			});
-
-			animate();
+	wrapper.addEventListener('pointermove', (e) => {
+		if (e.pointerId !== drag?.id) return;
+		if (!drag.moved) {
+			if (Math.abs(e.clientX - drag.from) < 6) return;
+			drag.moved = true;
+			drag.x = e.clientX;
+			wrapper.setPointerCapture(e.pointerId);
 		}
+		const distance = e.clientX - drag.x;
+		const elapsed = Math.max(1, e.timeStamp - drag.time);
+		move(distance);
+		drag.speed = drag.speed * 0.4 + (distance / elapsed) * 0.6;
+		drag.x = e.clientX;
+		drag.time = e.timeStamp;
+	});
+
+	let draggedAt = 0;
+	const drop = (e) => {
+		if (e.pointerId !== drag?.id) return;
+		const { moved, speed, time } = drag;
+		drag = null;
+
+		if (moved) {
+			draggedAt = e.timeStamp;
+			hold('glide');
+			glideFrom(e.timeStamp - time < 80 ? speed : 0, performance.now());
+			release('drag');
+		} else {
+			// A tap stops it for a moment, to read or to reach a link
+			rest = setTimeout(release, e.pointerType === 'mouse' ? 0 : 3000, 'drag');
+		}
+	};
+	wrapper.addEventListener('pointerup', drop);
+	wrapper.addEventListener('pointercancel', drop);
+
+	// Dragging over a link does not open it
+	wrapper.addEventListener('dragstart', (e) => e.preventDefault());
+	wrapper.addEventListener(
+		'click',
+		(e) => {
+			if (e.timeStamp - draggedAt > 50) return;
+			e.preventDefault();
+			e.stopPropagation();
+		},
+		true
+	);
+
+	wrapper.addEventListener(
+		'wheel',
+		(e) => {
+			if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+			e.preventDefault();
+			move(-e.deltaX);
+		},
+		{ passive: false }
+	);
+
+	carousel.addEventListener('pointerenter', (e) => e.pointerType === 'mouse' && hold('mouse'));
+	carousel.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && release('mouse'));
+
+	// With the keyboard, the card in use comes into view
+	carousel.addEventListener('focusin', (e) => {
+		if (!e.target.matches(':focus-visible')) return;
+		hold('focus');
+		const card = e.target.closest('.project-card').getBoundingClientRect();
+		const strip = wrapper.getBoundingClientRect();
+		if (card.left < strip.left || card.right > strip.right) {
+			move(strip.left + (strip.width - card.width) / 2 - card.left);
+		}
+	});
+	carousel.addEventListener('focusout', () => release('focus'));
+
+	// All the images are ready before their turn, so no empty card ever comes in
+	new IntersectionObserver(
+		([entry], observer) => {
+			if (!entry.isIntersecting) return;
+			carousel.querySelectorAll('img').forEach((image) => (image.loading = 'eager'));
+			observer.disconnect();
+		},
+		{ rootMargin: '50%' }
+	).observe(wrapper);
+}
+
+const projectsReady = loadJSON('projects')
+	.then((projects) => {
+		const carousel = document.getElementById('projects-carousel');
+		const cards = projects.map(projectCard).join('');
+
+		// Enough copies to fill the 1400px strip while one full set scrolls by
+		const sets = 1 + Math.ceil(1400 / (projects.length * 252));
+		const copy = `<div class="projects-set projects-copy" aria-hidden="true">${cards}</div>`;
+		carousel.innerHTML = `<div class="projects-set">${cards}</div>${copy.repeat(sets - 1)}`;
+		carousel.querySelectorAll('.projects-copy a').forEach((link) => (link.tabIndex = -1));
+		startCarousel(carousel, projects.length, sets);
 	})
 	.catch((error) => console.error('Error loading projects:', error));
 
-if ('IntersectionObserver' in window) {
-	const imageObserver = new IntersectionObserver((entries, observer) => {
-		entries.forEach((entry) => {
-			if (entry.isIntersecting) {
-				const img = entry.target;
-				if (img.dataset.src) {
-					img.src = img.dataset.src;
-					img.removeAttribute('data-src');
-					observer.unobserve(img);
-				}
-			}
-		});
-	});
+// Structured data for search engines
+Promise.all([socialsReady, projectsReady]).then(() => {
+	const script = document.getElementById('structured-data');
+	const data = JSON.parse(script.textContent);
+	const { mainEntity: person } = data['@graph'].find((item) => item['@type'] === 'ProfilePage');
 
-	document.querySelectorAll('img[data-src]').forEach((img) => {
-		imageObserver.observe(img);
-	});
-}
+	person.sameAs = siteData.socials.map(({ url }) => `https://${url}`);
+	data['@graph'].push(
+		...siteData.projects.map(({ title, description, image, links }) => ({
+			'@type': 'CreativeWork',
+			name: title,
+			description,
+			image,
+			url: `https://${links[0].url}`,
+			creator: { '@id': person['@id'] }
+		}))
+	);
+	script.textContent = JSON.stringify(data);
+});

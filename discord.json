@@ -1,0 +1,62 @@
+{
+	"component": {
+		"type": 17,
+		"accent_color": 12592851,
+		"components": [
+			{
+				"type": 12,
+				"items": [
+					{
+						"media": { "url": "https://zonian.dev/static/og.webp" },
+						"description": "Zonian.dev: a frog in a top hat typing on a laptop"
+					}
+				]
+			},
+			{
+				"type": 10,
+				"content": "# [Zonian 💻](https://zonian.dev/)\nNos vemos en el futuro ( • ֊ • )╯\n-# ETA: <t:4102444800:R>"
+			},
+			{
+				"type": 1,
+				"components": [
+					{
+						"type": 2,
+						"style": 5,
+						"label": "Profile",
+						"emoji": { "name": "🐸" },
+						"url": "https://zonian.dev/#profile"
+					},
+					{
+						"type": 2,
+						"style": 5,
+						"label": "Socials",
+						"emoji": { "name": "💬" },
+						"url": "https://zonian.dev/#socials"
+					},
+					{
+						"type": 2,
+						"style": 5,
+						"label": "Projects",
+						"emoji": { "name": "🚀" },
+						"url": "https://zonian.dev/#projects"
+					}
+				]
+			},
+			{
+				"type": 24,
+				"items": [
+					{
+						"label": "zonian@SpanixTeam:~$",
+						"description": "Psst... the site has a terminal",
+						"components": [
+							{
+								"type": 10,
+								"content": "Type `help` at the top of the page to see the commands.\n||Not all of them are listed there.||"
+							}
+						]
+					}
+				]
+			}
+		]
+	}
+}

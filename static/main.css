@@ -646,6 +646,10 @@ a.presence-art:hover img {
 	text-decoration: none;
 }
 
+.button h3 {
+	font: inherit;
+}
+
 .projects-wrapper {
 	position: relative;
 	width: 100%;

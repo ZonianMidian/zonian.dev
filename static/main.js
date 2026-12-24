@@ -131,7 +131,8 @@ const socialsReady = loadJSON('socials')
 					target="_blank"
 					rel="me noopener noreferrer"
 					data-umami-event="social-${eventName(name)}">
-					<img class="icon" src="${iconURL(icon)}" alt="" width="24" height="24" />${name}
+					<img class="icon" src="${iconURL(icon)}" alt="" width="24" height="24" />
+					<h3>${name}</h3>
 				</a>`;
 			})
 			.join('');

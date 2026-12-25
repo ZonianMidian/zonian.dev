@@ -12,14 +12,14 @@
 		]
 	},
 	{
-		"image": "https://i.nuuls.com/DXuzS.png",
+		"image": "https://i.nuuls.com/MBVeu.png",
 		"title": "Vanity Tester",
 		"description": "Try colors, paints and badges on your Twitch user.",
 		"links": [
 			{
 				"slug": "generic-website",
 				"name": "Website",
-				"url": "vanity.zonian.dev"
+				"url": "vanity.chat"
 			},
 			{
 				"slug": "github",

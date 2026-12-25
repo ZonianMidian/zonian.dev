@@ -29,7 +29,7 @@
 		]
 	},
 	{
-		"image": "https://i.nuuls.com/So2mC.png",
+		"image": "https://i.nuuls.com/UuVu-.png",
 		"title": "Chat Vault",
 		"description": "Your unified hub for chat elements across streaming platforms.",
 		"links": [
@@ -59,23 +59,6 @@
 				"slug": "github",
 				"name": "GitHub",
 				"url": "github.com/ZonianMidian/best-logs"
-			}
-		]
-	},
-	{
-		"image": "https://i.nuuls.com/COv3-.png",
-		"title": "Emote Stats",
-		"description": "View shareable emote usage from Twitch and its third-party emote providers.",
-		"links": [
-			{
-				"slug": "generic-website",
-				"name": "Website",
-				"url": "stats.zonian.dev"
-			},
-			{
-				"slug": "github",
-				"name": "GitHub",
-				"url": "github.com/ZonianMidian/emote-stats"
 			}
 		]
 	},
